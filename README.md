@@ -1,6 +1,6 @@
 # Doughalulator — the Hot Tomato dough app
 
-**Live at → https://jrkiefer.github.io/Doughalulator-/**
+**Live at → https://htdoughapp.github.io/The-greatest-pizzamaker-to-ever-live-dough-app/**
 
 It sits on the phone home screen as **Dough Tracker** (added through the browser's
 "Add to Home Screen"). It works out how much dough to make tonight, checks that tomorrow is
