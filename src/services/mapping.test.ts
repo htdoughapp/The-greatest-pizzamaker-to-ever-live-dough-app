@@ -14,9 +14,6 @@ import {
   summaryRowsToHistory,
   summaryRowToForecastRounding,
   summaryRowToRounding,
-  tempsLogRows,
-  tempsOverviewRows,
-  tempsStationWrites,
   tempsToPayload,
 } from './mapping';
 
@@ -209,27 +206,6 @@ describe('temps mapping', () => {
     expect(payload.readings).toEqual([
       { station: 'Pizza 1', temp: 38.5 },
       { station: 'Freezer', temp: -4 },
-    ]);
-  });
-
-  it('Log rows append one audit line per reading with the clock time', () => {
-    expect(tempsLogRows(payload)).toEqual([
-      ['2026-07-29', '14:05', '2 PM', 'Pizza 1', 38.5],
-      ['2026-07-29', '14:05', '2 PM', 'Freezer', -4],
-    ]);
-  });
-
-  it('station tabs get a merge write touching only the submitted slot column', () => {
-    expect(tempsStationWrites(payload)).toEqual([
-      { tab: 'Pizza 1', row: { Date: '2026-07-29', '2 PM': 38.5 } },
-      { tab: 'Freezer', row: { Date: '2026-07-29', '2 PM': -4 } },
-    ]);
-  });
-
-  it('Overview refresh rows carry station, temp, slot, and when', () => {
-    expect(tempsOverviewRows(payload)).toEqual([
-      ['Pizza 1', 38.5, '2 PM', '2026-07-29 14:05'],
-      ['Freezer', -4, '2 PM', '2026-07-29 14:05'],
     ]);
   });
 });

@@ -412,6 +412,40 @@ build less.**
   (since v1.10.0) repeats on the ladder for ever. `addressProblem()` in `services/client.ts` guards
   both verbs — https anywhere, http only against localhost so the app can be tested.
 
+- **The line-by-line review of v1.35.0** — what it found and fixed, so none of it returns:
+  - **An edit's stamp is strictly newer than every stamp its record carries**
+    (`edit` in `services/sync.ts`: `max(now, updatedAt + 1, syncedAt + 1)`). Dirty is
+    `updatedAt > syncedAt`, and `Date.now()` can step backward or repeat a millisecond while a
+    send is in the air; a plain `now` once let such an edit read as sent and never go. The sync
+    tests' clock can now be set (`setClock`), backward included.
+  - **A close is never answered "retry" for the rebuild that follows it** (`refreshAfterSave` in
+    `dough/Code.gs`, also used by RESET's clear). The save has landed; a rebuild fault is
+    recorded in the `rebuildProblem` script property, reported by *Check the log*, and cleared
+    by the next good rebuild. The menu's Refresh still throws, so the full error is one tap away.
+  - **The `bibles` save is validated like any other** (`biblesProblem`): a hex hash and, per
+    bible, 1–200 rows of exactly five non-negative numbers. It `clear()`s both mirrors, so
+    before this any text — a formula included — reached the notebook from the public address.
+    The harness now models Google RUNNING `=`-text as a formula, so a test can see one land.
+  - **Saves and clears must be dated 2020–2099, and every row must carry its save's own date**
+    (`plausibleYear`). `runTotals` walks every calendar day from the first record to the last,
+    so one public post dated 9999 would have made every close walk millions of days.
+  - **The `date` read loads only `DATE_READ_TABS` (2PM + EON), `recent` only
+    `RECENT_READ_TABS`** (+ Dough Make). Every tab KEY is still in the answer, null when not
+    read. Anything needing another tab reads `range` — the importer's dry run does now, and so
+    do the backend tests via `allTabs()`. Measured before: ~2.2 s per date read vs ~0.6 s ping.
+  - **The warning box goes by the LATEST entry per station, date and slot**
+    (`overLimitReadings`), the same rule `stationSeries` draws the line by. The Log keeps a
+    corrected reading's original line, and the box kept warning about it.
+  - **RESET reads the date's temps straight back** (`pullTemps` in `App.tsx`, shared with the
+    date fetch). RESET never erases temperatures; blanking them until the next return made
+    them look un-reset when they reappeared.
+  - Considered and deliberately left: the temps `day` read is 2 Sheets calls per station
+    (~2.3 s) — background-only, and halving it would cost the owner a Temp Log re-paste for
+    ~0.7 s; the EON page's screen-only boxes (Boli, tomorrow's forecast) wear the same "saved"
+    chip though the sheet never holds them (owner's design — ask before changing);
+    `user-scalable=no` in `index.html` blocks pinch-zoom (likely there to stop iOS zooming
+    into a tapped box — ask before changing).
+
 ## Seven Google rules learned the hard way — do not relearn them
 
 1. **A tab name is capped at 31 characters.** Google truncates longer ones, and two names that

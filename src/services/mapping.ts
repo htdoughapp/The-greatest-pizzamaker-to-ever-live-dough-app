@@ -269,29 +269,6 @@ export function tempsToPayload(
   return { type: 'temps', date, time, slot: slotName, readings };
 }
 
-/** Log rows the script appends: Date | Time | Slot | Station | Temp. */
-export function tempsLogRows(payload: TempsPayload): (string | number)[][] {
-  return payload.readings.map((r) => [payload.date, payload.time, payload.slot, r.station, r.temp]);
-}
-
-/** Station-tab merges: one row per station, only the submitted slot's column. */
-export function tempsStationWrites(payload: TempsPayload): TabWrite[] {
-  return payload.readings.map((r) => ({
-    tab: r.station,
-    row: { Date: payload.date, [payload.slot]: r.temp },
-  }));
-}
-
-/** Overview refresh: Station | Last Temp | Slot | When, for the submitted stations. */
-export function tempsOverviewRows(payload: TempsPayload): (string | number)[][] {
-  return payload.readings.map((r) => [
-    r.station,
-    r.temp,
-    payload.slot,
-    `${payload.date} ${payload.time}`,
-  ]);
-}
-
 // ————— Reverse mapping (loading a saved day back into the app) —————
 
 type SheetRow = Record<string, string | number>;

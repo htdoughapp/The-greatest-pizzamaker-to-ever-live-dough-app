@@ -249,6 +249,11 @@ function logProblems() {
         ' row(s) whose date cannot be read. The app skips those.');
     }
   });
+  var rebuild = PropertiesService.getScriptProperties().getProperty('rebuildProblem');
+  if (rebuild) {
+    out.push('The new-bible suggestions could not be refreshed after a save (' + rebuild +
+      '). Every save itself was kept. Run Dough Tools > Refresh new-bible suggestions to see the full error.');
+  }
   return out;
 }
 
@@ -344,17 +349,21 @@ function doPost(e) {
         if (p) commitUpsert(p);
       });
       // A finished night changes the history the suggestion is fitted from.
-      if (body.type === 'eon') refreshBibleBuilds();
+      if (body.type === 'eon') refreshAfterSave();
       return jsonOut({ ok: true, saved: body.type, date: normalizeDate(body.date) });
     }
     if (body.type === 'bibles') {
+      var bibleIssue = biblesProblem(body);
+      if (bibleIssue) return jsonOut({ ok: false, error: bibleIssue });
       return jsonOut(writeBibles(body));
     }
     // The app's two-tap RESET (v1.32.0, owner's choice): take ONE date back
     // out of the log - a day typed by mistake, or test numbers.
     if (body.type === 'clear') {
       var clearDateIso = normalizeDate(body.date);
-      if (!clearDateIso) return jsonOut({ ok: false, error: 'missing or invalid date: ' + body.date });
+      if (!clearDateIso || !plausibleYear(clearDateIso)) {
+        return jsonOut({ ok: false, error: 'missing or invalid date: ' + body.date });
+      }
       return jsonOut({ ok: true, cleared: clearDateIso, rows: clearDate(clearDateIso) });
     }
     // Erasing EVERYTHING is deliberately NOT reachable here: with no key it
@@ -370,16 +379,74 @@ function doPost(e) {
   }
 }
 
+/**
+ * The bible-building rebuild after a save that has ALREADY landed. A rebuild
+ * that throws must not turn that save into a "retry": the phone would resend
+ * a save the sheet already holds, hear the same throw, and sit on OFFLINE -
+ * WILL RETRY for ever with nothing to show why (exactly what the missing
+ * column guard once did). The suggestions are derived data, so they simply
+ * wait for the next close or the menu's refresh, and Check the log says what
+ * went wrong in the meantime.
+ */
+function refreshAfterSave() {
+  var props = PropertiesService.getScriptProperties();
+  try {
+    refreshBibleBuilds();
+  } catch (err) {
+    props.setProperty('rebuildProblem', new Date().toISOString().slice(0, 10) + ': ' +
+      String(err && err.message ? err.message : err));
+  }
+}
+
+/** A year the log could really hold. The address is public; 9999-01-01 is not a night. */
+function plausibleYear(iso) {
+  var year = Number(iso.slice(0, 4));
+  return year >= 2020 && year <= 2099;
+}
+
+/**
+ * The bible mirrors are written from a payload that arrives over the public
+ * address and CLEARS both tabs first, so it is checked like any save: a short
+ * hash, and for each bible a list of rows that are exactly five plain numbers
+ * (threshold, Indi, Small, Large, Sic). Without this, any text - a formula
+ * included - could be written straight into the notebook, and a malformed
+ * body threw and was answered "retry" for ever.
+ */
+function biblesProblem(body) {
+  if (typeof body.hash !== 'string' || !/^[0-9a-f]{1,16}$/.test(body.hash)) {
+    return 'bibles: missing or malformed hash';
+  }
+  var keys = Object.keys(BIBLE_TABS);
+  for (var k = 0; k < keys.length; k++) {
+    var table = body.bibles && body.bibles[keys[k]];
+    var rows = table && table.rows;
+    if (!Array.isArray(rows) || rows.length === 0 || rows.length > 200) {
+      return 'bibles: ' + keys[k] + ' needs between 1 and 200 rows';
+    }
+    for (var r = 0; r < rows.length; r++) {
+      var row = rows[r];
+      var plain = Array.isArray(row) && row.length === 5 && row.every(function (v) {
+        return typeof v === 'number' && isFinite(v) && v >= 0;
+      });
+      if (!plain) return 'bibles: ' + keys[k] + ' row ' + (r + 1) + ' is not five plain numbers';
+    }
+  }
+  return null;
+}
+
 /** Terminal validation - a rejection here means retrying the same payload is pointless. */
 function validateSave(body) {
-  if (!normalizeDate(body.date)) return 'missing or invalid date: ' + body.date;
+  var saveDate = normalizeDate(body.date);
+  if (!saveDate || !plausibleYear(saveDate)) return 'missing or invalid date: ' + body.date;
   var tabs = body.tabs || [];
   if (tabs.length === 0) return 'empty save: no tabs';
   var hasContent = false;
   for (var i = 0; i < tabs.length; i++) {
     var write = tabs[i];
     if (!TABS[write.tab] && !isBibleBuildTab(write.tab)) return 'unknown tab: ' + write.tab;
-    if (!write.row || !normalizeDate(write.row.Date)) {
+    // Every row must be filed under the save's OWN date: a row dated
+    // otherwise would be written to a day the save never named.
+    if (!write.row || normalizeDate(write.row.Date) !== saveDate) {
       return 'row missing a valid Date in tab ' + write.tab;
     }
     var keys = Object.keys(write.row);
@@ -556,7 +623,7 @@ function clearDate(date) {
   hits.forEach(function (hit) {
     hit.sheet.getRange(hit.row, 1, 1, hit.width).clearContent();
   });
-  if (hits.length) refreshBibleBuilds();
+  if (hits.length) refreshAfterSave();
   return hits.length;
 }
 
@@ -699,6 +766,8 @@ function refreshBibleBuilds() {
   Object.keys(BIBLE_BUILD_TABS).forEach(function (key) {
     refreshBibleBuild(key, points[key]);
   });
+  // A rebuild that got all the way through clears an earlier failure's note.
+  PropertiesService.getScriptProperties().setProperty('rebuildProblem', '');
 }
 
 /** Where each size lives (1-based) in the three tabs the day's use is derived from. */
@@ -1218,7 +1287,7 @@ function doGet(e) {
     if (p.action === 'date') {
       var date = normalizeDate(p.date);
       if (!date) return jsonOut({ ok: false, error: 'missing or invalid date: ' + p.date });
-      return jsonOut({ ok: true, date: date, tabs: readDate(date) });
+      return jsonOut({ ok: true, date: date, tabs: readDate(date, loadTabIndex(DATE_READ_TABS)) });
     }
     // 'range' has one caller: scripts/import-history.ts --mode verify. The
     // app itself asks only for 'date', 'recent' and 'bibles'.
@@ -1232,7 +1301,7 @@ function doGet(e) {
     }
     if (p.action === 'recent') {
       var n = Math.max(1, Math.min(60, Number(p.n) || 7));
-      var recentIndex = loadTabIndex();
+      var recentIndex = loadTabIndex(RECENT_READ_TABS);
       return jsonOut({ ok: true, dates: readMany(allDates(recentIndex).slice(-n), recentIndex) });
     }
     if (p.action === 'bibles') {
@@ -1248,13 +1317,24 @@ function doGet(e) {
 }
 
 /**
- * Read every tab ONCE and index its rows by date - the whole read path costs
- * one Sheets call per tab no matter how many dates are asked for.
+ * The tabs each read needs. The app's 'date' read (every date change, and
+ * every return to the app) looks at two tabs and the History card's 'recent'
+ * at three, yet both used to read all ten - measured at ~2.2 s per date read
+ * on the real notebook against ~0.6 s for a bare ping. 'range' (the
+ * importer's verify and dry runs) still reads everything. The answer keeps
+ * every tab's key; a tab not read is null, as a missing row always was.
  */
-function loadTabIndex() {
+var DATE_READ_TABS = [T_IN, T_EON];
+var RECENT_READ_TABS = [T_IN, T_EON, T_MAKE];
+
+/**
+ * Read each tab asked for ONCE and index its rows by date - the read path
+ * costs one Sheets call per tab no matter how many dates are asked for.
+ */
+function loadTabIndex(names) {
   var ss = SpreadsheetApp.getActive();
   var index = { _headers: TABS };
-  Object.keys(TABS).forEach(function (name) {
+  (names || Object.keys(TABS)).forEach(function (name) {
     var sheet = ss.getSheetByName(name);
     if (!sheet) { index[name] = null; return; }
     var headers = TABS[name];

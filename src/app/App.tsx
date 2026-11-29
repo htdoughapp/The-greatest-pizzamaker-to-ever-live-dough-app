@@ -174,6 +174,25 @@ export default function App() {
     };
   }, [rehydrate]);
 
+  // A date's temperatures, from the Temp Log, on the dough side's rules:
+  // unsent typing wins, and a fetch overtaken by an edit or a confirmed save
+  // is dropped. A date the Temp Log has nothing for clears a clean phone copy
+  // (a reading taken back on the other phone).
+  const pullTemps = useCallback(
+    (forDate: string, seqBefore: number, stillWanted: () => boolean) => {
+      void fetchDayTemps(forDate, cfg).then((result) => {
+        if (!stillWanted() || result.kind !== 'loaded') return;
+        if (engine.changeSeq(forDate) !== seqBefore) return;
+        if (!engine.getEntry(forDate).temps && !hasAnyReading(result.readings)) return;
+        const applied = engine.applyFetched(forDate, TEMPS_SHEET_RECORDS, (entry) =>
+          applyFetchedTemps(entry, result.readings),
+        );
+        if (applied === 'replaced') rehydrate(forDate);
+      });
+    },
+    [rehydrate],
+  );
+
   // Behind the instant paint, fetch the date from the sheet and merge — on
   // every date change, and again each time the app comes back to the front.
   // Short delay first: stepping through days with ◀ ▶ should fetch the day the
@@ -215,25 +234,13 @@ export default function App() {
         if (applied === 'replaced') rehydrate(date);
         else if (!quiet) setLoadMsg('Phone copy kept — tap LOAD FROM SHEET to pull the sheet.');
       });
-      // The same date's temperatures, from the other notebook, on the same
-      // rules: unsent typing wins, and a fetch overtaken by an edit or a
-      // confirmed save is dropped. A date the Temp Log has nothing for clears
-      // a clean phone copy (a reading taken back on the other phone).
-      void fetchDayTemps(date, cfg).then((result) => {
-        if (!alive || result.kind !== 'loaded') return;
-        if (engine.changeSeq(date) !== seqBefore) return;
-        if (!engine.getEntry(date).temps && !hasAnyReading(result.readings)) return;
-        const applied = engine.applyFetched(date, TEMPS_SHEET_RECORDS, (entry) =>
-          applyFetchedTemps(entry, result.readings),
-        );
-        if (applied === 'replaced') rehydrate(date);
-      });
+      pullTemps(date, seqBefore, () => alive);
     }, 250);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [date, returns, rehydrate]);
+  }, [date, returns, rehydrate, pullTemps]);
 
   const record = useMemo(
     () => buildDayRecord(date, form, rounding, bibleOverride, forecastRound),
@@ -409,7 +416,10 @@ export default function App() {
     // — before this the sheet kept the numbers and handed them straight back
     // on the next visit, so a day typed by mistake could not be undone from
     // the app at all. Temperatures are a food-safety record in the other
-    // notebook and are never erased from here.
+    // notebook and are never erased from here — so they are read straight
+    // back, rather than sitting blank until the next return to the app and
+    // then reappearing as though RESET had not reached them.
+    pullTemps(date, engine.changeSeq(date), () => activeDate.current === date);
     setLoadMsg('Cleared on this phone — clearing the sheet…');
     void clearDateOnSheet(date).then((result) => {
       if (activeDate.current !== date) return;

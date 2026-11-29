@@ -24,6 +24,15 @@ function freshTemps(): LoadedScript {
   return script;
 }
 
+/** Every tab's row for one date — the 'range' read, which (unlike the app's 'date' read) covers all ten tabs. */
+function allTabs(script: LoadedScript, date: string): Record<string, Record<string, string> | null> {
+  const dates = get(script, { action: 'range', from: date, to: date }).dates as Record<
+    string,
+    Record<string, Record<string, string> | null>
+  >;
+  return dates[date] ?? {};
+}
+
 function dayPayload(date: string) {
   return {
     type: 'day',
@@ -1423,7 +1432,7 @@ describe('a lunch rush: current sales already past the forecast at 2 PM', () => 
     expect(record.salesLeft).toBe(-500);
     const answer = post(script, { type: 'day', date: '2026-10-13', tabs: dayRecordToTabWrites(record) });
     expect(answer.ok).toBe(true);
-    const pm = get(script, { action: 'date', date: '2026-10-13' }).tabs as Record<string, Record<string, string>>;
+    const pm = allTabs(script, '2026-10-13');
     expect(pm['Look up Dough Use for PM']!['Sales Left']).toBe('-500');
     expect(pm['2PM Dough Count']!['Sales Left']).toBe('-500');
   });
@@ -1530,8 +1539,9 @@ describe('RESET takes one date out of the Dough Log (v1.32.0)', () => {
     const answer = post(script, { type: 'clear', date: '2026-11-15' });
     expect(answer).toMatchObject({ ok: true, cleared: '2026-11-15', rows: 6 });
     const gone = get(script, { action: 'date', date: '2026-11-15' }).tabs as Record<string, unknown>;
+    expect(Object.keys(allTabs(script, '2026-11-15'))).toHaveLength(0); // no tab holds it
     expect(Object.values(gone).every((row) => row === null)).toBe(true);
-    const kept = get(script, { action: 'date', date: '2026-11-14' }).tabs as Record<string, unknown>;
+    const kept = allTabs(script, '2026-11-14');
     expect(kept['2PM Dough Count']).not.toBeNull();
     expect(kept['Estimated Dough After Gang']).not.toBeNull();
   });
@@ -1861,5 +1871,93 @@ describe('a past date shows its temperatures on any phone (v1.34.0)', () => {
       logged: 1,
     });
     expect(script.world.ss.getSheetByName('Log')!.getLastRow()).toBe(logBefore + 1);
+  });
+});
+
+describe('the public address is checked, not trusted (review, v1.35.0)', () => {
+  it('a bibles save carrying a formula is refused, and the mirrors are left untouched', () => {
+    const script = freshDough();
+    expect(post(script, biblesToPayload(bibles)).ok).toBe(true);
+    const mirror = script.world.ss.getSheetByName('Dough Bible')!;
+    const before = mirror.rowByIndex(2, 5);
+    const bad = biblesToPayload(bibles);
+    const rows = bad.bibles.dough.rows as unknown[][];
+    rows[0] = ['=IMPORTXML("https://example.com","//a")', 1, 2, 3, 4];
+    const answer = post(script, { ...bad, hash: 'abc123' });
+    expect(answer.ok).toBe(false);
+    expect(answer.retryable).toBeUndefined(); // told, never retried
+    expect(String(answer.error)).toContain('dough row 1 is not five plain numbers');
+    expect(mirror.rowByIndex(2, 5)).toEqual(before);
+    expect(mirror.formulas.size).toBe(0);
+  });
+
+  it('a bibles save with no tables is refused in words instead of throwing into a retry loop', () => {
+    const script = freshDough();
+    const answer = post(script, { type: 'bibles', hash: 'abc123' });
+    expect(answer).toMatchObject({ ok: false, error: 'bibles: dough needs between 1 and 200 rows' });
+  });
+
+  it('a save for year 9999 is refused - one such row would make every close walk millions of days', () => {
+    const script = freshDough();
+    expect(String(post(script, dayPayload('9999-01-01')).error)).toContain('missing or invalid date');
+    expect(String(post(script, { type: 'clear', date: '9999-01-01' }).error)).toContain('missing or invalid date');
+    expect(post(script, dayPayload('2026-11-21')).ok).toBe(true);
+  });
+
+  it('a row dated differently from its save is refused', () => {
+    const script = freshDough();
+    const save = dayPayload('2026-11-21');
+    save.tabs[0]!.row.Date = '2026-11-22';
+    expect(String(post(script, save).error)).toContain('row missing a valid Date');
+  });
+});
+
+describe('a close is kept even when the bible rebuild after it fails (review, v1.35.0)', () => {
+  it('answers ok, says so in Check the log, and a later good refresh clears the note', () => {
+    const script = freshDough();
+    post(script, biblesToPayload(bibles));
+    expect(post(script, dayPayload('2026-11-20')).ok).toBe(true);
+    const ss = script.world.ss;
+    const real = ss.getSheetByName.bind(ss);
+    ss.getSheetByName = (name: string) => {
+      if (name === 'New Bieblerb') throw new Error('Service Spreadsheets failed');
+      return real(name);
+    };
+    const eon = {
+      type: 'eon',
+      date: '2026-11-20',
+      tabs: [{ tab: 'EON Dough Count', row: { Date: '2026-11-20', 'EON Sales': 9400, 'EON Indi Count': 15 } }],
+    };
+    expect(post(script, eon)).toMatchObject({ ok: true, saved: 'eon' });
+    expect(real('EON Dough Count')!.rowByIndex(2, 3)).toEqual(['2026-11-20', '9400', '15']);
+    const problems = script.fns.logProblems() as string[];
+    expect(problems.join('\n')).toContain('could not be refreshed after a save');
+
+    ss.getSheetByName = real;
+    script.fns.refreshBibleBuilds();
+    expect((script.fns.logProblems() as string[]).join('\n')).not.toContain('could not be refreshed');
+  });
+});
+
+describe("the app's date read loads only what the app looks at (review, v1.35.0)", () => {
+  it('answers the 2 PM and EON rows, every other tab null - and range still has them all', () => {
+    const script = freshDough();
+    const record = runDoughCalculation(
+      {
+        date: '2026-11-20',
+        counts: counts({ indiSingles: 55, smallSingles: 144, largeSingles: 108, sicSingles: 8, boliSingles: 18 }),
+        todayForecastRaw: 11,
+        currentSalesRaw: 2.3,
+        tomorrowForecastRaw: 12,
+      },
+      bibles,
+      defaultConfig,
+    );
+    expect(post(script, { type: 'day', date: '2026-11-20', tabs: dayRecordToTabWrites(record) }).ok).toBe(true);
+    const tabs = get(script, { action: 'date', date: '2026-11-20' }).tabs as Record<string, unknown>;
+    expect(Object.keys(tabs)).toHaveLength(10); // every key kept, so the answer's shape is unchanged
+    expect(tabs['2PM Dough Count']).not.toBeNull();
+    expect(tabs['Estimated Dough After Gang']).toBeNull(); // not read for the app
+    expect(allTabs(script, '2026-11-20')['Estimated Dough After Gang']).not.toBeNull();
   });
 });

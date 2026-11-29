@@ -1195,6 +1195,13 @@ button:focus-visible {
   text-align: left;
 }
 
+/* The note keeps to one line ("OFF · TAP TO COLLAPSE ▲"); a long title
+   wraps instead. Left to wrap, both did at phone width, and the arrow sat
+   alone on a line of its own. */
+.collapsible .bar .micro {
+  white-space: nowrap;
+}
+
 .collapsible .bar .name {
   font-family: var(--font-display);
   font-size: 19px;

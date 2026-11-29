@@ -9,6 +9,8 @@ type CountKey = keyof CountsFields;
 
 function CountField(props: {
   label: string;
+  /** What the box is called to a screen reader; the shown label when absent. */
+  name?: string;
   hideLabel?: boolean;
   formKey: CountKey;
   fields: CountsFields;
@@ -29,7 +31,7 @@ function CountField(props: {
           className="input"
           type="text"
           inputMode="numeric"
-          aria-label={props.label}
+          aria-label={props.name ?? props.label}
           value={value}
           onChange={numericChangeHandler({}, (v) => props.onChange({ [props.formKey]: v }))}
         />
@@ -74,10 +76,14 @@ export function CountCards(props: {
     </div>
   );
 
-  const pair = (traysKey: CountKey, singlesKey: CountKey) => (
+  // Each box is NAMED with its size ("Small trays"), while the word shown
+  // above it stays TRAYS / SINGLES. Eight boxes all called "TRAYS" left a
+  // screen reader — and anything finding a box by its name — unable to tell
+  // Small's trays from Large's.
+  const pair = (size: string, traysKey: CountKey, singlesKey: CountKey) => (
     <div className="fields">
-      <CountField label="TRAYS" formKey={traysKey} fields={fields} onChange={onChange} synced={synced} />
-      <CountField label="SINGLES" formKey={singlesKey} fields={fields} onChange={onChange} synced={synced} />
+      <CountField label="TRAYS" name={`${size} trays`} formKey={traysKey} fields={fields} onChange={onChange} synced={synced} />
+      <CountField label="SINGLES" name={`${size} singles`} formKey={singlesKey} fields={fields} onChange={onChange} synced={synced} />
     </div>
   );
 
@@ -85,9 +91,9 @@ export function CountCards(props: {
     <>
       <SectionHead num="02" title="Current Dough Counts" note={props.note} />
       <div className="count-grid">
-        {card('var(--indi)', 'Individual', `${bpt.indi} / tray`, pair('indiTrays', 'indiSingles'), have.indi)}
-        {card('var(--small)', 'Small', `${bpt.small} / tray`, pair('smallTrays', 'smallSingles'), have.small)}
-        {card('var(--large)', 'Large', `${bpt.large} / tray`, pair('largeTrays', 'largeSingles'), have.large)}
+        {card('var(--indi)', 'Individual', `${bpt.indi} / tray`, pair('Individual', 'indiTrays', 'indiSingles'), have.indi)}
+        {card('var(--small)', 'Small', `${bpt.small} / tray`, pair('Small', 'smallTrays', 'smallSingles'), have.small)}
+        {card('var(--large)', 'Large', `${bpt.large} / tray`, pair('Large', 'largeTrays', 'largeSingles'), have.large)}
         {card(
           'var(--sic)',
           'Sicilian',
@@ -101,7 +107,7 @@ export function CountCards(props: {
           'var(--boli)',
           'Boli Dough',
           `${bpt.boli} / tray · target ${cfg.boliTargetTrays * bpt.boli}`,
-          pair('boliTrays', 'boliSingles'),
+          pair('Boli', 'boliTrays', 'boliSingles'),
           have.boli,
           true,
         )}
