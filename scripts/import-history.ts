@@ -293,11 +293,13 @@ async function main() {
       }
     }
     console.log(`dry run: all ${payloads.length} payloads accepted by the real backend code`);
-    const problems = dates.flatMap((date) => {
-      const answer = get(script, { action: 'date', date });
-      return diffDate(date, history[date]!, answer.ok === true ? (answer.tabs as SheetDate) : null);
-    });
-    report(problems);
+    // The same 'range' read verify uses: it returns every tab, while the
+    // app's 'date' read returns only the two tabs the app looks at.
+    const from = dates[0] ?? '';
+    const to = dates[dates.length - 1] ?? '';
+    const answer = get(script, { action: 'range', from, to });
+    const sheet = answer.ok === true ? (answer.dates as Record<string, SheetDate>) : {};
+    report(dates.flatMap((date) => diffDate(date, history[date]!, sheet[date] ?? null)));
   }
 
   const url = arg('url');

@@ -84,6 +84,8 @@ function makeWorld(opts: { debounceMs?: number } = {}) {
     pendingTimers: () => timers.length,
     /** The delays currently armed, so a backoff ladder can be read off directly. */
     timerDelays: () => timers.map((t) => t.ms),
+    /** Set the wall clock — including BACKWARD, as a phone's clock can step. */
+    setClock: (ms: number) => (clock = ms),
   };
 }
 
@@ -692,5 +694,46 @@ describe('one damaged date cannot stall the rest (v1.32.0)', () => {
     expect(world.engine.status(D).state).toBe('synced');
     expect(world.engine.status('2026-07-30')).toMatchObject({ state: 'rejected' });
     expect(world.engine.status('2026-07-30').reason).toContain('RESET');
+  });
+});
+
+describe('a wall clock that steps backward cannot hide an edit (review, v1.35.0)', () => {
+  it('an edit made after the clock jumped back is still dirty and still sent', async () => {
+    const world = makeWorld();
+    world.engine.edit(D, 'day', (rec) => {
+      rec.form = { todayForecast: '9' };
+    });
+    await world.engine.flush();
+    expect(world.engine.isDirty(D)).toBe(false);
+    expect(world.posts).toHaveLength(1);
+
+    world.setClock(10); // a network time correction, or a hand-set clock
+    world.engine.edit(D, 'day', (rec) => {
+      rec.form = { todayForecast: '9.5' };
+    });
+    expect(world.engine.isDirty(D)).toBe(true);
+    await world.engine.flush();
+    expect(world.posts).toHaveLength(2);
+    expect(JSON.stringify(world.posts[1]!.payload)).toContain('9.5');
+  });
+
+  it('a second edit on the same millisecond as the one in flight still goes afterwards', async () => {
+    const world = makeWorld();
+    world.engine.edit(D, 'day', (rec) => {
+      rec.form = { todayForecast: '9' };
+    });
+    const firstStamp = world.engine.getEntry(D).day!.updatedAt;
+    const flushing = world.engine.flush(); // carries the first edit, now in the air
+    world.setClock(firstStamp - 1); // the next keystroke reads that same millisecond
+    world.engine.edit(D, 'day', (rec) => {
+      rec.form = { todayForecast: '9.5' };
+    });
+    await flushing;
+    await settle();
+    expect(world.engine.isDirty(D)).toBe(true);
+    await world.fireTimers(); // the debounce the edit armed
+    await settle();
+    expect(world.engine.isDirty(D)).toBe(false);
+    expect(JSON.stringify(world.posts.at(-1)!.payload)).toContain('9.5');
   });
 });

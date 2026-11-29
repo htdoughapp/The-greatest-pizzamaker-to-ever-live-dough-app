@@ -177,6 +177,11 @@ export class FakeSheet {
   setCell(row: number, col: number, value: Cell) {
     if (value === '' || value === null || value === undefined) {
       this.grid.delete(`${row}:${col}`);
+    } else if (typeof value === 'string' && value.startsWith('=')) {
+      // Sheets RUNS text that starts with "=" as a formula — written by
+      // setValues as much as typed. Modelled so a test can see one land.
+      this.formulas.set(`${row}:${col}`, value);
+      this.grid.set(`${row}:${col}`, value);
     } else {
       this.grid.set(`${row}:${col}`, this.coerce(row, col, value));
     }

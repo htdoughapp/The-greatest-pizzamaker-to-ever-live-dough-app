@@ -129,6 +129,18 @@ describe('overLimitReadings — the warning box never misses a hot reading', () 
     expect(overLimitReadings({ A: [r('2026-08-20', 'Night', SCALE_MAX)] })).toEqual([]);
     expect(overLimitReadings({})).toEqual([]);
   });
+
+  it('a corrected reading raises nothing: the latest entry for a station, date and slot wins (review, v1.35.0)', () => {
+    // A typo of 52 corrected to 35: the Log keeps both lines, and the graph's
+    // line already draws the 35. The box must not keep shouting about the 52.
+    const stations: RecentTemps = {
+      Slice: [r('2026-11-29', '2 PM', 52), r('2026-11-29', '2:00 PM', 35)],
+      'Walk-In': [r('2026-11-29', 'Morning', 38), r('2026-11-29', 'Morning', 55)],
+    };
+    expect(overLimitReadings(stations)).toEqual([
+      { station: 'Walk-In', temp: 55, slot: 'Morning', date: '2026-11-29' },
+    ]);
+  });
 });
 
 describe('fmtTemp', () => {

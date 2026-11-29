@@ -133,7 +133,6 @@ export async function fetchBibleBuild(): Promise<FetchBibleBuildResult> {
   return { kind: 'loaded', build: { regular: raw.dough ?? [], peach: raw.peach ?? [] } };
 }
 
-/** Mirror the bible tables to the sheet; the script no-ops when the hash is unchanged. Never throws. */
 export type ClearDateResult =
   | { kind: 'cleared' }
   | { kind: 'unreachable' }
@@ -151,6 +150,7 @@ export async function clearDateOnSheet(date: string): Promise<ClearDateResult> {
   return { kind: 'rejected', reason: outcome.reason };
 }
 
+/** Mirror the bible tables to the sheet; the script no-ops when the hash is unchanged. Never throws. */
 export async function syncBibles(bibles: Bibles): Promise<void> {
   await postJson(DOUGH_URL, {
     ...biblesToPayload(bibles),

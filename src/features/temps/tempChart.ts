@@ -89,11 +89,18 @@ export interface OverLimit {
  * Every loaded reading above the scale's top, for the warning box. Deliberately
  * NOT limited to the stations currently drawn: a temperature past 50 is a
  * food-safety fact, and a fact like that must not hide behind a pill.
+ *
+ * Judged on the LATEST entry per station, date and slot — the same rule the
+ * line uses (stationSeries): a re-entered slot is a correction. The Log keeps
+ * the original line, so without this a typo corrected from 52 to 35 kept the
+ * box warning about a 52 nobody measured (and keyed two React rows alike).
  */
 export function overLimitReadings(stations: RecentTemps): OverLimit[] {
   const hot: OverLimit[] = [];
   for (const [station, readings] of Object.entries(stations)) {
-    for (const r of readings) {
+    const latest = new Map<string, TempReading>();
+    for (const r of readings) latest.set(`${r.date}|${normalizeSlot(r.slot)}`, r); // oldest first, so the last write wins
+    for (const r of latest.values()) {
       if (r.temp > SCALE_MAX) {
         hot.push({ station, temp: r.temp, slot: normalizeSlot(r.slot), date: r.date });
       }

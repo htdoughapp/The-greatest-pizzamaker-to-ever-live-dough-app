@@ -24,7 +24,7 @@ import {
 import { dayRecordToTabWrites, eonRecordToTabWrites } from '../services/mapping';
 import { DOUGH_URL, TEMPS_URL } from '../services/sheets';
 import { createSyncEngine, type RecordType } from '../services/sync';
-import { tempsEntryToPayload } from '../services/tempsService';
+import { hasAnyReading, tempsEntryToPayload, type TempReadings } from '../services/tempsService';
 
 const cfg = defaultConfig;
 
@@ -33,6 +33,20 @@ const cfg = defaultConfig;
  * here: they live in the other notebook, so a dough fetch must never clear them.
  */
 export const DOUGH_SHEET_RECORDS = ['day', 'eon'] as const satisfies readonly RecordType[];
+
+/** …and the one a Temp Log fetch speaks for — never the dough records. */
+export const TEMPS_SHEET_RECORDS = ['temps'] as const satisfies readonly RecordType[];
+
+/**
+ * Write a Temp Log fetch into a date's entry. No edit stamps (`times: {}`):
+ * that is what marks these slots as the sheet's own, so they are never sent
+ * back (see tempsEntryToPayload). A date the Temp Log holds nothing for gets
+ * no temps record at all — the fetch has already cleared the phone's copy.
+ */
+export function applyFetchedTemps(entry: DateEntry, readings: TempReadings): void {
+  if (!hasAnyReading(readings)) return;
+  entry.temps = { readings, times: {}, ...freshMeta(Date.now()) };
+}
 
 /** A record worth sending: at least one field the owner actually filled in. */
 function formHasContent(form: Record<string, string>): boolean {

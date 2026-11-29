@@ -420,10 +420,11 @@ function doGet(e) {
     if (p.action === 'ping') {
       return jsonOut({ ok: true, sheet: 'temps', time: new Date().toISOString() });
     }
-    // 'latest' and 'day' have no caller in the app any more ('latest' fed the
-    // removed LOAD LAST TEMPS button; 'day' predates the graph). They are kept
-    // deliberately: answering an old cached phone beats breaking it, and both
-    // are read-only. The app itself asks only for 'recent'.
+    // 'latest' has no caller in the app any more (it fed the removed LOAD
+    // LAST TEMPS button); it is kept because answering an old cached phone
+    // beats breaking it, and it is read-only. The app asks for 'recent' (the
+    // graph) and, since v1.34.0, 'day' again: a date's own readings, shown
+    // under that date when it is opened on any phone.
     if (p.action === 'latest') {
       var overview = SpreadsheetApp.getActive().getSheetByName('Overview');
       var out = {};

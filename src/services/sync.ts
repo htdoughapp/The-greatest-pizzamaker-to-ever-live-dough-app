@@ -281,7 +281,13 @@ export function createSyncEngine(deps: SyncDeps, debounceMs = 1000): SyncEngine 
     if (type === 'temps' && !entry.temps) entry.temps = emptyTemps(now);
     const rec = entry[type]!;
     apply(rec as never);
-    rec.updatedAt = now;
+    // Strictly newer than every stamp this record already carries. "Dirty" is
+    // updatedAt > syncedAt, and Date.now() is a wall clock: it can step
+    // BACKWARD (a network time correction, a hand-set clock) or repeat within
+    // a millisecond while a send is in the air. Either way a plain `now` could
+    // land at or below the last sync stamp, and the edit would read as already
+    // sent — kept on the phone, never sent, no error anywhere.
+    rec.updatedAt = Math.max(now, rec.updatedAt + 1, rec.syncedAt + 1);
     rec.rejectedReason = null; // an edit is a fresh attempt
     bumpChangeSeq(date);
     persist(date);
