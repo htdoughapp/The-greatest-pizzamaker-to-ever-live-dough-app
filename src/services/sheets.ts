@@ -18,10 +18,13 @@
  * It did once (Nov 2026): both notebooks got a new deployment and the old ones
  * were archived, which switches an address OFF (it answers 404). ARCHIVING THE
  * DEPLOYMENT THE APP USES TAKES THE APP OFF THE SHEET until this file follows.
+ *
+ * Nov 2026: both now point at the notebooks owned by the app's own Google
+ * account ("Dough Data" and "Station Temps 9000"), deployed from that account.
  */
 
 export const DOUGH_URL =
-  'https://script.google.com/macros/s/AKfycbyW-cGGNrm8YzfbsyAvDTscDmHfXPX9NTrwqiBy50yQW9shWSXUexCpFsd4lvhMRA1K/exec';
+  'https://script.google.com/macros/s/AKfycbwQt1_7TykhHayJb88iiwI_lhZzpzwf_dq5ZIMDCpV6b-SMlTJofKCwZduNAQOwUA8W/exec';
 
 export const TEMPS_URL =
-  'https://script.google.com/macros/s/AKfycbz1mOVlaHwT6FbYOkHCg8aSv3ODVzedAQ7IEhfOZthFukpjM6bYUe5yqFy07TbC8Fde/exec';
+  'https://script.google.com/macros/s/AKfycbznTod5Zq8kasROachgba5NY6SwQxt9kCgh0Z5tEUzkaXdG-0rtw7j3SWxEph-oD6RpGw/exec';
