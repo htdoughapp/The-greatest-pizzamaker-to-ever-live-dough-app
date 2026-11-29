@@ -162,38 +162,27 @@ calculation engine, so past dates are filled in. Things worth knowing:
 
 ---
 
-### Giving the app its own accounts — when you're ready, in this order
+### The app's own accounts (moved November 2026)
 
-The app currently lives on your personal Google and GitHub accounts. To let it stand on its own —
-a Gmail address and a GitHub account that exist only for it, so nothing depends on your personal
-sign-ins — this is the whole job, in order. Everything stays the same restaurant: the bibles, the
-stations and every number in `src/config/` are already right and don't change.
+The app no longer depends on anyone's personal sign-ins. Everything lives under the app's own
+Google account and the `htdoughapp` GitHub account:
 
-1. **Make the two new accounts.** One Gmail for the app, and a GitHub account that signs up with
-   that Gmail. Put both in the password manager — the app has no password of its own, so these
-   two logins are the only keys to anything.
-2. **Move the two notebooks, don't rebuild them.** In Drive, share each notebook to the new Gmail
-   and then transfer ownership to it. Both notebooks keep every night you have ever recorded, and
-   the script inside each one travels with it. (Making a copy from the new account works too, and
-   also keeps the rows — transferring is tidier because the link stays the same.)
-3. **Re-deploy each script from the NEW account — this is the step that actually cuts the cord.**
-   A web app keeps running as whoever deployed it, so until this is done the notebooks are still
-   being written to by your personal account. Signed in as the app's account: open each notebook →
-   Extensions → Apps Script → Deploy → **New** deployment → Web app, "Execute as: Me",
-   "Access: Anyone". That mints **new `/exec` addresses** — copy both.
-4. **Tell the app the new addresses:** the two constants in `src/services/sheets.ts`. That is the
-   only wiring in the whole app, and this one edit is the only code change any of this needs.
-5. **Move the repo.** Transfer this repository to the new GitHub account (Settings → Transfer),
-   which keeps every commit and the deploy workflow. Turn GitHub Pages back on there; pushing to
-   `main` publishes as before. The live address becomes
-   `https://<new-account>.github.io/Doughalulator-/`.
-6. **Re-add the app on each phone**, since the address changed: open the new link, Add to Home
-   Screen, delete the old tile. Nothing needs typing into the app — the addresses are built in, so
-   a phone that opens the new link is already connected.
+- **The code** is this repository, `htdoughapp/The-greatest-pizzamaker-to-ever-live-dough-app`,
+  with the old repository's full history carried over. It publishes to
+  `https://htdoughapp.github.io/The-greatest-pizzamaker-to-ever-live-dough-app/`.
+- **The two notebooks** are copies made from the app's Google account, so they hold every night
+  recorded before the move, and the script inside each one came with it. Each script was then
+  deployed from that account (Web app, "Execute as: Me", "Access: Anyone"), and those two `/exec`
+  addresses are the ones in `src/services/sheets.ts`.
+- **The old repository and the old notebooks are no longer used.** Nothing writes to them. Keep
+  them read-only for a week or two as a fallback, then remove the app's account from their
+  sharing or delete them.
 
-Worth knowing while you do it: run **Dough Tools → Check the log** in the moved notebook afterwards
-as a quick "everything still lines up" pass, and keep the old notebooks around read-only for a
-week or two before deleting anything.
+GitHub Pages must be set to **Settings → Pages → Source: GitHub Actions**. The workflow in
+`.github/` builds the site; "Deploy from a branch" would publish the raw source instead.
+
+After the move, re-add the app on each phone: open the new link, Add to Home Screen, and delete
+the old tile.
 
 ## Everyday things worth knowing
 
@@ -275,6 +264,7 @@ All four must pass before a push — they are the same four the robot runs.
 
 | | |
 | --- | --- |
+| **1.33.4** | **Moved to the app's own accounts.** The code now lives on the `htdoughapp` GitHub account and the two notebooks are copies owned by the app's Google account, with their scripts deployed from there. The app talks only to the new notebooks. Every past night came across in the copies. Re-add the app to each phone's home screen from the new link. |
 | **1.33.3** | **Temperatures can be saved again.** The Temp Log's script was refusing every temperature save. The cause was Google itself: the script writes the column heading "2 PM", Google reads that as a time of day and shows it as "2:00 PM", and the script's own safety check then decided the heading had been moved. Nothing you did caused it, and Re-run setup could not fix it (it writes the same heading again). The script now reads the heading the way Google shows it. No readings were lost or changed. **This needs the Temp Log script updated once more:** open the Station Temps sheet → Extensions → Apps Script → paste in `apps-script/temps/Code.gs` → Save → Deploy → **Manage deployments** → pencil → Version: *New version* → Deploy. Do not use "New deployment", and do not archive the one that is there — that is the address the app uses. |
 | **1.33.2** | Same fix for the Temp Log: the app now talks to its new web address too, so temperatures save again. |
 | **1.33.1** | The app now talks to the Dough Log's new web address. While updating the script a new deployment was made and the old ones archived; archiving switches an address off, so for a short while the app could not reach the Dough Log at all. Nothing typed was lost — it stays on the phone and goes up on the next edit. **Worth remembering:** in Apps Script, never archive the deployment the app is using. To update a script, use Deploy → Manage deployments → pencil → *New version* on the existing one, which keeps the address. |
