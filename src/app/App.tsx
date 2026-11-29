@@ -14,13 +14,16 @@ import { emptyTwoPmForm, type TwoPmForm } from '../features/twoPm/formState';
 import { TwoPmPage } from '../features/twoPm/TwoPmPage';
 import { addDays, clearDateOnSheet, fetchDate } from '../services/doughService';
 import { KEEP_DAYS, pruneOldDates, sweepStaleKeys, type DateEntry } from '../services/local';
+import { fetchDayTemps, hasAnyReading } from '../services/tempsService';
 import {
+  applyFetchedTemps,
   applyFetchedToEntry,
   buildDayRecord,
   DOUGH_SHEET_RECORDS,
   engine,
   mirrorBibles,
   NOTHING_FETCHED,
+  TEMPS_SHEET_RECORDS,
   typedForms,
 } from './engine';
 
@@ -212,6 +215,19 @@ export default function App() {
         if (applied === 'replaced') rehydrate(date);
         else if (!quiet) setLoadMsg('Phone copy kept — tap LOAD FROM SHEET to pull the sheet.');
       });
+      // The same date's temperatures, from the other notebook, on the same
+      // rules: unsent typing wins, and a fetch overtaken by an edit or a
+      // confirmed save is dropped. A date the Temp Log has nothing for clears
+      // a clean phone copy (a reading taken back on the other phone).
+      void fetchDayTemps(date, cfg).then((result) => {
+        if (!alive || result.kind !== 'loaded') return;
+        if (engine.changeSeq(date) !== seqBefore) return;
+        if (!engine.getEntry(date).temps && !hasAnyReading(result.readings)) return;
+        const applied = engine.applyFetched(date, TEMPS_SHEET_RECORDS, (entry) =>
+          applyFetchedTemps(entry, result.readings),
+        );
+        if (applied === 'replaced') rehydrate(date);
+      });
     }, 250);
     return () => {
       alive = false;
@@ -296,6 +312,7 @@ export default function App() {
   // ————— load / reset —————
 
   async function handleLoad() {
+    if (mode === 'temps') return handleLoadTemps();
     // The confirmation warns only about edits this load would actually
     // replace: LOAD FROM SHEET pulls the DOUGH notebook, so a half-typed
     // temperature (the other notebook) is no reason to arm the warning.
@@ -346,6 +363,39 @@ export default function App() {
     setLoadMsg('Loaded from the sheet ✓');
   }
 
+  // On the Temps page LOAD FROM SHEET pulls the Temp Log — the notebook that
+  // page shows — with the same double-tap guard over unsent temperatures.
+  async function handleLoadTemps() {
+    if (engine.isDirty(date, TEMPS_SHEET_RECORDS) && !loadArmed) {
+      setLoadArmed(true);
+      setLoadMsg('This will replace unsaved temperatures — tap again to confirm.');
+      return;
+    }
+    setLoadArmed(false);
+    setLoadMsg('Loading…');
+    const seq = engine.changeSeq(date);
+    const result = await fetchDayTemps(date, cfg);
+    if (activeDate.current !== date) return;
+    if (engine.changeSeq(date) !== seq) {
+      return setLoadMsg('Something changed while loading — tap LOAD FROM SHEET again.');
+    }
+    if (result.kind === 'unreachable') return setLoadMsg("Can't reach the Temp Log — check your connection.");
+    if (result.kind === 'rejected') return setLoadMsg(`Temp Log said no: ${result.reason}`);
+    if (!hasAnyReading(result.readings)) return setLoadMsg('The Temp Log has no readings for this date.');
+    engine.overwrite(date, TEMPS_SHEET_RECORDS, (entry) => applyFetchedTemps(entry, result.readings));
+    rehydrate(date);
+    setLoadMsg('Loaded from the Temp Log ✓');
+  }
+
+  // A load message speaks for the notebook of the page it was tapped on, so
+  // it goes when the page does ("Loaded from the sheet ✓" over empty temp
+  // boxes read as though the temperatures had loaded).
+  function changeMode(next: Mode) {
+    setMode(next);
+    setLoadMsg('');
+    setLoadArmed(false);
+  }
+
   function handleReset() {
     if (!resetArmed) {
       setResetArmed(true);
@@ -391,7 +441,7 @@ export default function App() {
             onOverride={editBible}
           />
         )}
-        <ModeNav mode={mode} onChange={setMode} />
+        <ModeNav mode={mode} onChange={changeMode} />
       </div>
 
       {/* Each tab's feature folder owns its WHOLE page, top to bottom —

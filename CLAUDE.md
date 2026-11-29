@@ -313,8 +313,9 @@ build less.**
   `unknown type`, which the app turns into "the Dough Log needs its update". Temps are a
   food-safety record in the other notebook and are NEVER cleared by RESET. **This is the one
   erase reachable over the web — one date at a time; `wipeAllData` stays menu-only.**
-- **The open date is re-read on every return to the app** (v1.32.0, `returns` in `App.tsx`), same
-  guards as a date change, and silent when the phone copy is kept. A fetch that answers "no row"
+- **The open date is re-read on every return to the app** (v1.32.0, `returns` in `App.tsx`) —
+  since v1.34.0 from BOTH notebooks, the Temp Log's read under `TEMPS_SHEET_RECORDS` so neither
+  fetch can clear the other's records — same guards as a date change, and silent when the phone copy is kept. A fetch that answers "no row"
   now CLEARS a clean phone copy (`NOTHING_FETCHED`) — that is a day the other phone reset; unsent
   edits stay. Because re-reads are now frequent, `applyFetchedToEntry` carries two things through
   from the phone's pre-fetch copy (`typedForms`): the tray/singles split wherever it still adds
@@ -524,7 +525,15 @@ build less.**
    previous readings straight into the current slot with the current clock time, i.e. it filed
    measurements nobody took. Pre-filled temperature logs are records falsification and are what an
    inspector looks for. Do not re-add a "copy last readings" affordance in any form — ghost text,
-   placeholder, autofill — without the owner asking for it explicitly.
+   placeholder, autofill — without the owner asking for it explicitly. NOT the same thing, and
+   allowed (v1.34.0): a date's OWN readings read back from the Temp Log and shown under that same
+   date and slot (`fetchDayTemps` → `action: 'day'`), as the dough side shows the Dough Log's row.
+   Before, temps existed only on the phone that typed them, so the move to the new web address
+   (fresh phone storage) showed every past date blank. A loaded slot carries no `times` stamp, and
+   `tempsEntryToPayload` sends ONLY stamped slots — a loaded reading is never re-filed as a new
+   measurement, nor pushed back over a correction the other phone made since. Editing a loaded slot
+   stamps it and it goes whole, as always (the script logs only what changed). Don't "simplify"
+   the stamp check away, and don't give a fetch a `times` value.
 6. **The closing Boli count stays off the sheet** (Aug 2026). `EON Dough Count` has no Boli column
    and `PM Dough Use` no Boli use, so the EON Boli count is screen-only: it feeds the outlook and
    the phone; it survives re-reads on that phone (v1.32.0) and is blank on any other. The owner chose to keep the Dough Log's

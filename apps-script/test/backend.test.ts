@@ -8,7 +8,7 @@ import { runDoughCalculation } from '../../src/core';
 import { bibles, counts } from '../../src/core/testHelpers';
 import type { TempsEntry } from '../../src/services/local';
 import { biblesToPayload, dayRecordToTabWrites } from '../../src/services/mapping';
-import { tempsEntryToPayload } from '../../src/services/tempsService';
+import { dayGridToReadings, tempsEntryToPayload } from '../../src/services/tempsService';
 import { get, loadScript, post, type LoadedScript } from './harness';
 
 
@@ -1816,5 +1816,50 @@ describe('Google shows the heading "2 PM" as "2:00 PM" (v1.33.3)', () => {
     })).toMatchObject({ ok: true, removed: 1 });
     const after = get(script, { action: 'latest' }).stations as Record<string, { temp: string }>;
     expect(JSON.stringify(after.Slice ?? {})).not.toContain('61');
+  });
+});
+
+describe('a past date shows its temperatures on any phone (v1.34.0)', () => {
+  // Typed temps lived only on the phone that typed them, so a new phone, a
+  // wiped one, or the move to a new web address showed every past date blank.
+  // The app now reads a date back with `day` — through the REAL script and
+  // the app's own mapping, both ways, so the "2:00 PM" heading quirk and a
+  // below-zero freezer are in the loop.
+  it('what one phone typed comes back as the same boxes, and loading it sends nothing back', () => {
+    const script = freshTemps();
+    const typed: TempsEntry = {
+      readings: {
+        morning: { 'Pizza 1': '37', Freezer: '-4' },
+        midday: { 'Pizza 1': '34.5', Slice: '40' },
+        night: { 'Walk-In': '39' },
+      },
+      times: { morning: '09:02', midday: '14:05', night: '21:00' },
+      updatedAt: 1,
+      syncedAt: 0,
+      ackHash: null,
+      rejectedReason: null,
+    };
+    expect(post(script, tempsEntryToPayload('2026-11-28', typed, defaultConfig)!).ok).toBe(true);
+
+    const answer = get(script, { action: 'day', date: '2026-11-28' });
+    const readings = dayGridToReadings(answer.stations as Record<string, Record<string, string>>, defaultConfig);
+    expect(readings).toEqual(typed.readings);
+
+    // The other phone, holding only what it loaded: nothing to send.
+    const loaded: TempsEntry = { ...typed, readings, times: {} };
+    expect(tempsEntryToPayload('2026-11-28', loaded, defaultConfig)).toBeNull();
+
+    // It corrects one 2 PM reading: the slot goes whole, the Log gets ONE line.
+    const logBefore = script.world.ss.getSheetByName('Log')!.getLastRow();
+    const corrected: TempsEntry = {
+      ...loaded,
+      readings: { ...readings, midday: { ...readings.midday, Slice: '38' } },
+      times: { midday: '14:40' },
+    };
+    expect(post(script, tempsEntryToPayload('2026-11-28', corrected, defaultConfig)!)).toMatchObject({
+      ok: true,
+      logged: 1,
+    });
+    expect(script.world.ss.getSheetByName('Log')!.getLastRow()).toBe(logBefore + 1);
   });
 });

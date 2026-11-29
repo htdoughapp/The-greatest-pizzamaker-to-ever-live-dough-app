@@ -193,11 +193,15 @@ the old tile.
   twenty, then forty, easing off to once every five minutes until it gets through. It also tries
   the moment the signal returns and the moment you come back to the app. A red dot means the sheet
   refused a save, or nothing could be saved anywhere.
-- **LOAD FROM SHEET** brings a saved date back into the form.
+- **LOAD FROM SHEET** brings a saved date back into the form — from the Dough Log on the 2 PM and EON
+  pages, from the Temp Log on the Station Temps page. Any past date's temperatures also show up by
+  themselves when you open that date, on any phone.
 - **The Graphs drawer** (bottom of the 2 PM page) is the only place the self-building bible is visible. It loads nothing until you tap the button, so it costs a normal night nothing.
 - **Every temperature gets typed.** There is no way to copy the last readings forward, on purpose:
   a temperature log is a record of measurements actually taken, and filling one in with yesterday's
-  numbers is the exact thing a health inspector looks for.
+  numbers is the exact thing a health inspector looks for. Opening a PAST date shows that date's
+  own readings, in their own slots, as the Temp Log recorded them — that is reading the record, not
+  filling one in, and those readings are never sent back unless one is changed.
 - The **◀ ▶** arrows step a day at a time, and the date itself opens a calendar.
 - **Closing out after midnight?** The calendar has already turned, so a fresh open lands on the
   new day. Until 5 AM the date card reminds you: last night is yesterday's date — tap ◀ before
@@ -264,6 +268,7 @@ All four must pass before a push — they are the same four the robot runs.
 
 | | |
 | --- | --- |
+| **1.34.0** | **Past temperatures show again, on any phone.** Open Station Temps and step back to an earlier date: its Morning, 2 PM and Night readings now come straight from the Temp Log, just as the 2 PM and EON pages always loaded their numbers from the Dough Log. Before, a temperature only ever showed on the phone that typed it — so after the move to the new web address (which starts every phone with empty storage), or on a new phone, or in a private window, every past date looked blank. Nothing was ever missing from the sheet. LOAD FROM SHEET on the Station Temps page now pulls the Temp Log too, and a "Loaded from the sheet" message no longer follows you onto another page. Readings loaded this way are never sent back as new measurements; changing one sends just that time slot, and the Temp Log records only the change. No script update needed — the Temp Log already knew how to answer. |
 | **1.33.4** | **Moved to the app's own accounts.** The code now lives on the `htdoughapp` GitHub account and the two notebooks are copies owned by the app's Google account, with their scripts deployed from there. The app talks only to the new notebooks. Every past night came across in the copies. Re-add the app to each phone's home screen from the new link. |
 | **1.33.3** | **Temperatures can be saved again.** The Temp Log's script was refusing every temperature save. The cause was Google itself: the script writes the column heading "2 PM", Google reads that as a time of day and shows it as "2:00 PM", and the script's own safety check then decided the heading had been moved. Nothing you did caused it, and Re-run setup could not fix it (it writes the same heading again). The script now reads the heading the way Google shows it. No readings were lost or changed. **This needs the Temp Log script updated once more:** open the Station Temps sheet → Extensions → Apps Script → paste in `apps-script/temps/Code.gs` → Save → Deploy → **Manage deployments** → pencil → Version: *New version* → Deploy. Do not use "New deployment", and do not archive the one that is there — that is the address the app uses. |
 | **1.33.2** | Same fix for the Temp Log: the app now talks to its new web address too, so temperatures save again. |
