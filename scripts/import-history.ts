@@ -27,8 +27,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { get, loadScript, post } from '../apps-script/test/harness';
-import { defaultConfig } from '../src/config';
-import { runDoughCalculation, runEonCalculation } from '../src/core';
+import { defaultConfig, type AppConfig } from '../src/config';
+import { normalizeSales, runDoughCalculation, runEonCalculation } from '../src/core';
 import type { BibleId, DoughDayRecord } from '../src/core/types';
 import { bibles } from '../src/data/bibles';
 import { emptyEonForm, type EonForm } from '../src/features/eon/formState';
@@ -41,7 +41,23 @@ import {
   type TabWrite,
 } from '../src/services/mapping';
 
-const cfg = defaultConfig;
+// History is replayed under the rounding rules it was MADE under, not today's.
+// Until v1.36.0 the bible rounded DOWN on a slow day (both forecasts under
+// $13,000) and a round-down could drop up to $400; the app now rounds up unless
+// tapped and caps a tapped round-down at $300. Replaying old nights under the
+// new rules would write makes and after-gang figures nobody made — and the
+// after-gang figure feeds the self-building bible. (The batch direction needs
+// no such care: it is recovered from the batches actually made.)
+const cfg: AppConfig = { ...defaultConfig, bibleRounding: { maxRoundDownGap: 400 } };
+const OLD_SLOW_DAY_UNDER = 13000;
+
+/** The forecast rounding an untapped night got before v1.36.0. */
+function oldForecastRound(todayForecast: number, tomorrowForecast: number): 'down' | 'up' {
+  const sales = (raw: number) => normalizeSales(raw, cfg.salesShorthand);
+  return sales(todayForecast) < OLD_SLOW_DAY_UNDER && sales(tomorrowForecast) < OLD_SLOW_DAY_UNDER
+    ? 'down'
+    : 'up';
+}
 
 interface Sizes {
   indi: number;
@@ -117,9 +133,11 @@ function buildDay(date: string, e: HistoryEntry): { record: DoughDayRecord; payl
     currentSalesRaw: toNumOrNull(form.currentSales),
     tomorrowForecastRaw: toNumOrNull(form.tomorrowForecast),
     bibleOverride: t.bible,
-    // A tapped forecast rounding moves the bible row, and with it every tray
-    // the batch count is judged on — it goes in exactly as it was recorded.
-    forecastRound: t.forecastRounding ?? null,
+    // The forecast rounding moves the bible row, and with it every tray the
+    // batch count is judged on. A recorded tap goes in exactly as it was; an
+    // untapped night gets what the old slow-day rule gave it, written as a tap
+    // so the app (which now defaults to up) reloads it on the row it used.
+    forecastRound: t.forecastRounding ?? oldForecastRound(t.todayForecast, t.tomorrowForecast),
   };
   const base = runDoughCalculation(inputs, bibles, cfg);
   // The recorded rounding note wins; otherwise recover the choice from which

@@ -110,7 +110,7 @@ export function dayRecordToTabWrites(record: DoughDayRecord): TabWrite[] {
   ];
 
   // The make and the resulting dough exist as soon as there is a batch
-  // direction — since v1.13.0 the remainder rule always resolves one. When
+  // direction — and one always exists: up unless Round down is tapped. When
   // the inputs are UNKNOWN (no direction because nothing can be worked out),
   // the rows still travel — as ALL-BLANK cells. Blanks clear: a make saved
   // earlier tonight and then un-decided must not survive on the sheet, where

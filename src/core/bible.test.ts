@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultConfig, type AppConfig } from '../config';
-import { isSlowDay, lookupBibleRow, resolveForecastRound, rowToNeeds, selectBibleId } from './bible';
+import { lookupBibleRow, rowToNeeds, selectBibleId } from './bible';
 import { peachBible, regularBible } from './testHelpers';
 
 describe('selectBibleId (which bible applies by date)', () => {
@@ -39,22 +39,25 @@ describe('lookupBibleRow — up by default, down only when asked', () => {
     expect(lookupBibleRow(regularBible, 10300, defaultConfig).sales).toBe(10700);
   });
 
-  it('rounds DOWN when asked, within the $400 cap (9,500 → the 9,100 row)', () => {
-    expect(lookupBibleRow(regularBible, 9500, defaultConfig, 'down').sales).toBe(9100);
+  it('rounds DOWN when asked, within the $300 cap (9,300 → the 9,100 row)', () => {
+    expect(lookupBibleRow(regularBible, 9300, defaultConfig, 'down').sales).toBe(9100);
   });
 
-  it('a drop wider than $400 falls back to up, even asked to round down', () => {
-    // 9,600 is $500 above the 9,100 row — too far to shed in one lookup.
-    expect(lookupBibleRow(regularBible, 9600, defaultConfig, 'down').sales).toBe(10000);
-    // …while exactly $400 is still inside the cap.
-    expect(lookupBibleRow(regularBible, 9500, defaultConfig, 'down').sales).toBe(9100);
+  it('a drop wider than $300 stays on the row above, even asked to round down', () => {
+    // 9,401 is $301 above the 9,100 row — too far to shed in one lookup.
+    expect(lookupBibleRow(regularBible, 9401, defaultConfig, 'down').sales).toBe(10000);
+    // 9,500 was inside the old $400 cap; it is outside this one.
+    expect(lookupBibleRow(regularBible, 9500, defaultConfig, 'down').sales).toBe(10000);
+    // …while exactly $300 is still inside the cap.
+    expect(lookupBibleRow(regularBible, 9400, defaultConfig, 'down').sales).toBe(9100);
   });
 
   it('the same rules in the peach bible', () => {
     expect(lookupBibleRow(peachBible, 8200, defaultConfig).sales).toBe(8500);
     expect(lookupBibleRow(peachBible, 8200, defaultConfig, 'down').sales).toBe(8000);
-    // 8,450 is $450 past the 8,000 row — over the cap, so up.
-    expect(lookupBibleRow(peachBible, 8450, defaultConfig, 'down').sales).toBe(8500);
+    expect(lookupBibleRow(peachBible, 8300, defaultConfig, 'down').sales).toBe(8000); // exactly $300
+    // 8,350 is $350 past the 8,000 row — over the cap, so up.
+    expect(lookupBibleRow(peachBible, 8350, defaultConfig, 'down').sales).toBe(8500);
   });
 
   it('clamps below the lowest row (regular 2,000 → 3,750; peach 1,000 → 3,000)', () => {
@@ -78,26 +81,6 @@ describe('lookupBibleRow — up by default, down only when asked', () => {
   });
 });
 
-describe('isSlowDay + resolveForecastRound', () => {
-  it('a slow day is BOTH forecasts entered and both under $13,000', () => {
-    expect(isSlowDay(12000, 12999, defaultConfig)).toBe(true);
-    expect(isSlowDay(13000, 12000, defaultConfig)).toBe(false); // exactly the gate fails
-    expect(isSlowDay(12000, 13500, defaultConfig)).toBe(false);
-    expect(isSlowDay(null, 12000, defaultConfig)).toBe(false); // one missing is not slow
-    expect(isSlowDay(12000, null, defaultConfig)).toBe(false);
-  });
-
-  it('rounds down on a slow day and up on every other night', () => {
-    expect(resolveForecastRound(null, 9000, 8000, defaultConfig)).toBe('down');
-    expect(resolveForecastRound(null, 18000, 16000, defaultConfig)).toBe('up');
-    expect(resolveForecastRound(null, null, null, defaultConfig)).toBe('up');
-  });
-
-  it('a tapped pill wins over the rule, both ways', () => {
-    expect(resolveForecastRound('up', 9000, 8000, defaultConfig)).toBe('up');
-    expect(resolveForecastRound('down', 18000, 16000, defaultConfig)).toBe('down');
-  });
-});
 
 describe('rowToNeeds', () => {
   it("ignores the peach rows' reference trays/batches columns", () => {

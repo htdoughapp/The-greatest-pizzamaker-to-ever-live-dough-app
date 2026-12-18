@@ -81,8 +81,8 @@ export function SalesCard(props: {
               answer. The words are "BIBLE ROW", never "rounded to": only
               sometimes is it rounding at all. A figure sitting exactly on a
               row moves nowhere, below the book's first row and above its
-              last it CLAMPS in either direction, and a round-down of more
-              than $400 quietly takes the row ABOVE instead. One neutral
+              last it CLAMPS in either direction, and a tapped round-down
+              wider than the cap (maxRoundDownGap) stays on the row ABOVE. One neutral
               phrase is true on every one of those nights. */}
           <span className="figure">
             <strong>{props.salesLeft === null ? '—' : fmt(props.salesLeft)}</strong>
@@ -101,11 +101,7 @@ export function SalesCard(props: {
             drawer carries, reading the same record field and calling the same
             handler, so a tap here and a tap there are one decision. It earns a
             second home because the row it decides is printed just above, while
-            the drawer sits at the very bottom of the page.
-
-            Plain AUTO, not the drawer's "AUTO · SLOW DAY = DOWN": that tag is
-            142.6px, and label + tag + pills would run to 417px against the
-            332px this card has at 390px. The drawer keeps the long form. */}
+            the drawer sits at the very bottom of the page. */}
         <RoundingPills
           label="ROUNDING"
           active={props.forecastRound}
