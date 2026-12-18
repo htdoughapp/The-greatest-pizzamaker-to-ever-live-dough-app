@@ -16,3 +16,14 @@ export const emptyEonForm: EonForm = {
   finalSales: '',
   manualTomorrowForecast: '',
 };
+
+/**
+ * A counted night with no final sales (v1.37.0): a count box is filled in and
+ * FINAL SALES is blank. The card blinks until it is typed, on a past night
+ * opened from the sheet as much as tonight, because each blank costs that
+ * night's evening and whole-day points in the Dough Log.
+ */
+export function finalSalesMissing(form: EonForm): boolean {
+  if (form.finalSales.trim() !== '') return false;
+  return (Object.keys(emptyCountsFields) as (keyof CountsFields)[]).some((key) => form[key].trim() !== '');
+}

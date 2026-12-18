@@ -108,6 +108,32 @@ it can't reach the sheet.
 The app works out every number and writes it into the right tab. The notebook is a plain record —
 it holds no formulas, so nothing in it can break.
 
+**How it is laid out** (tidied in December 2026 — colour and layout only, no number was touched):
+
+- **The tabs run in the order a day happens**, each group in its own colour: the six 2 PM tabs in
+  blue, `EON Dough Count` in purple, the three use pages in green, then the two bibles and the two
+  `New Bieblerb` pages in red. On every tab the heading row and the Date column stay put while you
+  scroll, and each size's heading wears its colour from the app.
+- **Every heading on the 2 PM, close, after-gang and use pages has a note** — hover over it (or tap
+  it on a phone) for a line saying what the column means. The block at the far right of each
+  `New Bieblerb` page is explained the same way.
+- **Three colours explain the numbers.** They change only how a cell looks, never what it holds:
+  - **Amber** — something missing on a day that was counted: a final sales figure left blank or 0,
+    a size left blank beside sizes that were counted, or a 2 PM row with no sales. Each one costs
+    the new bible that night's points — see *To add a missed final sales* below.
+  - **Grey**, on the use pages — left out of the new bible. The whole row when that part of the day
+    could not be measured (*no close yesterday*, *no after-gang figure*, *no takings*); one cell
+    when the **Ignored** column names that size.
+  - **Red** — a count that rose, written down as a negative figure (see below).
+- **Rows are kept in date order.** Nothing depends on where a row sits — every read and every save
+  finds its row by the date — so sorting a page by column A is safe whenever nobody is saving: not
+  during the 2 PM count and not during the close. A RESET leaves an empty row where its day was; a
+  sort sends it to the bottom.
+- *Re-run setup* and every save leave this look alone. The one exception: the two bible pages are
+  rewritten from scratch if a bible itself ever changes, and lose their colours then.
+
+**What each page holds:**
+
 - **The 2 PM save** fills `2PM Dough Count`, `Look up Dough Use for PM`,
   `Look up Dough Use Tomorrow`, `Dough Make (estimate)`, `Final Make Amount` and
   `Estimated Dough After Gang`.
@@ -116,21 +142,25 @@ it holds no formulas, so nothing in it can break.
   green **saved** tag once it has reached the notebook.
 - **The notebook fills the three use pages itself** — `AM Dough Use`, `PM Dough Use` and
   `All Day Dough Use` — after every end-of-night save, for every recorded night, from the counts.
-  The morning is yesterday's close-count minus the 2 PM count, against the takings by 2 PM
-  (yesterday exactly, so a day after a closed day is left out rather than guessed at). The night is
-  the after-gang dough minus the closing count, against the takings since 2 PM. All day is the two
-  added, against the night's total. Every night gets a row on each page, and the **Ignored** column
-  says in words what that night could not teach and why: *no close yesterday*, *no after-gang
-  figure*, *no takings*, a size *not counted*, a count that rose overnight (*negative* — a
-  miscount, not dough), or a night far outside the usual dough-per-dollar (*outlier*). The figures
-  are still written down; only the line-fitting skips them.
+  The morning is the last close-count minus the 2 PM count, against the takings by 2 PM. The last
+  close is usually last night's; **a Tuesday counts from Saturday's close**, across the closed
+  Sunday and Monday (your choice, December 2026). Any other gap — an open day nobody closed out, a
+  row on the Sunday or Monday, or a Saturday that typed tomorrow's forecast as 0 — leaves that
+  morning out rather than guessing. The night is the after-gang dough minus the closing count,
+  against the takings since 2 PM. All day is the two added, against the night's total. Every night
+  gets a row on each page, and the **Ignored** column says in words what that night could not
+  teach and why: *no close yesterday*, *no after-gang figure*, *no takings*, a size *not counted*,
+  or a night far outside the usual dough-per-dollar (*outlier*). A count that rose is not left out:
+  it is written as a negative figure and kept, because a tray miscounted one way is cancelled by
+  trays miscounted the other way. The figures are always written down; only the line-fitting skips
+  the left-out ones.
 - **The new bible builds itself from all three pages together.** One line per size through every
   morning, night and whole day that has takings to sit against — three kinds of point, not one,
-  which is why the regular bible now has twenty-odd points behind each size where it had four or
-  five, and why a night whose morning was miscounted still counts for its evening. Three nights in
-  it starts suggesting, and it sharpens from there with nothing to press. The block at the far
-  right of each `New Bieblerb` page says how many points and nights each size's line rests on and
-  how many nights were left out as outliers.
+  which is why each size of the regular bible now rests on about two hundred points from some
+  ninety nights (December 2026), and why a night whose morning was miscounted still counts for its
+  evening. Three nights in it starts suggesting, and it sharpens from there with nothing to press.
+  The block at the far right of each `New Bieblerb` page says how many points and nights each
+  size's line rests on and how many were left out as outliers.
 - **Correcting a number by hand: which ones stick.** Fix a **count or a sales figure** on
   `2PM Dough Count` or `EON Dough Count`, then open that date in the app and tap **LOAD FROM
   SHEET** — the app takes the correction and works the whole day out again from it. Those two tabs
@@ -201,6 +231,16 @@ the old tile.
   own readings, in their own slots, as the Temp Log recorded them — that is reading the record, not
   filling one in, and those readings are never sent back unless one is changed.
 - The **◀ ▶** arrows step a day at a time, and the date itself opens a calendar.
+- **To add a missed final sales:** pick the night with ◀ or the calendar, open **EON**, and type
+  it into **FINAL SALES**. The card blinks with a red outline whenever counts are in and the final
+  sales is still blank, so a forgotten one is hard to miss. It is safe even before that night's
+  numbers have come back from the notebook: a box you never typed in is never sent, so the
+  closing counts already in the Dough Log stay as they are. Saving it counts as an end-of-night
+  save, so that night's evening and whole-day figures join the new bible straight away.
+- **On a Saturday, type Tuesday's forecast as tomorrow's**, not 0. A 0 tells the app the shop is
+  closed tomorrow, so it plans no dough at all — and the dough the gang makes for Tuesday anyway
+  goes unrecorded. That Saturday's evening then reads far too low, and the Tuesday morning after it
+  is left out of the new bible.
 - **Closing out after midnight?** The calendar has already turned, so a fresh open lands on the
   new day. Until 5 AM the date card reminds you: last night is yesterday's date — tap ◀ before
   entering the close. The app never changes the date in the small hours.
@@ -266,6 +306,7 @@ All four must pass before a push — they are the same four the robot runs.
 
 | | |
 | --- | --- |
+| **1.37.0** | **A tidier Dough Log, more dough-use points, and a safe way to add a missed final sales.** (1) **The notebook is easier to read.** The tabs now run in the order a day happens, each group in its own colour. Headings and dates stay in view, and every heading on the 2 PM, close, after-gang and use pages has a note saying what it means. Amber marks something missing on a counted day, grey marks what the new bible left out, and red marks a count that rose. The record pages are back in date order (the April–August history had been sitting under November). Not one number changed: every date was read back before and after and they match. (2) **Tuesdays count now.** A Tuesday morning is measured from Saturday's close, across the closed Sunday and Monday. Before, every Tuesday morning and every Tuesday whole day was left out. Replayed on your real log, that adds 21–24 points to each size of the regular bible (the peach bible gains 4–7). Within the sales you have actually had, no suggestion moves by more than one ball; the most is two, at $17,750, above your busiest night. A Saturday that typed tomorrow's forecast as 0, or any row on the Sunday or Monday, still leaves that Tuesday morning out. (3) **Missed final sales.** The FINAL SALES card blinks red while counts are in and the sales are blank. Typing a missed figure on a past night is now safe even before that night has loaded, because the app sends only the boxes you typed in. Before, a figure typed in the first second or two could send that night's closing counts as blanks and wipe them from the Dough Log. **The Dough Log script should be updated once, for the Tuesday rule.** Open the Dough Data sheet → Extensions → Apps Script → paste in `apps-script/dough/Code.gs` → Save → Deploy → **Manage deployments** → pencil → Version: *New version* → Deploy. Then run **Dough Tools → Refresh new-bible suggestions** once. Do not use "New deployment". The other two changes need nothing. |
 | **1.36.0** | **Everything rounds up now; rounding down is your call.** We were dipping into tomorrow's dough on too many nights, and a replay of recent real nights showed why: two rules were rounding DOWN on their own. A "quiet day" (both forecasts under $13,000) rounded the bible down — and every winter day counted as quiet — and the batch count shed up to five trays past a whole batch. Both rules are gone. The bible always takes the higher row and the batch always rounds up to the next whole batch; the **Round down** buttons are still there, and the bible's round-down now stops at $300 (it was $400). It does not mean making more dough: tomorrow's make takes off whatever is left, so it only means the dough is made a day before it is needed, and a few more trays are on hand at close. Past nights opened in the app now show the new rounding on screen — the Dough Log keeps what was really made — and the history importer still replays old nights under the old rules. |
 | **1.35.0** | **A full line-by-line review of the whole app, in four parts** (the two Google notebooks, the dough maths, the saving machinery, and the screen). The dough maths came through with nothing wrong. **Fixed:** (1) an edit could be kept on the phone and never sent if the phone's clock ever stepped backward (a time correction, or a clock set by hand) — every edit is now stamped strictly newer than the last save; (2) the red "Too high — check foods" box kept warning about a temperature that had been corrected (a typo of 52 fixed to 35 still showed 52) — it now goes by the latest reading, exactly as the graph line does; (3) RESET left a date's temperatures blank until you next came back to the app, and then they reappeared — they are read straight back now (RESET has never erased temperatures); (4) in the Dough Log, a fault in the new-bible suggestions after a close made the phone show OFFLINE — WILL RETRY for ever although the close had saved — the close is now kept and *Check the log* says what went wrong; (5) the bible-mirror save, the one save the Dough Log never checked, now refuses anything but plain numbers (anyone holding the public address could otherwise have written a formula into the notebook), and a save dated year 9999 or filed under a different date than its own is refused. **Faster:** opening a date or coming back to the app reads 2 of the Dough Log's 10 pages instead of all 10 (the read took about 2.2 seconds). **Tidier:** each count box is named by its size for screen readers, drawer headings stay on one line, and three unused helpers were removed. **The Dough Log script should be updated once** (the app keeps working until you do): open the Dough Data sheet → Extensions → Apps Script → paste in `apps-script/dough/Code.gs` → Save → Deploy → **Manage deployments** → pencil → Version: *New version* → Deploy. Do not use "New deployment", and do not archive the one that is there. The Temp Log script needs nothing. |
 | **1.34.0** | **Past temperatures show again, on any phone.** Open Station Temps and step back to an earlier date: its Morning, 2 PM and Night readings now come straight from the Temp Log, just as the 2 PM and EON pages always loaded their numbers from the Dough Log. Before, a temperature only ever showed on the phone that typed it — so after the move to the new web address (which starts every phone with empty storage), or on a new phone, or in a private window, every past date looked blank. Nothing was ever missing from the sheet. LOAD FROM SHEET on the Station Temps page now pulls the Temp Log too, and a "Loaded from the sheet" message no longer follows you onto another page. Readings loaded this way are never sent back as new measurements; changing one sends just that time slot, and the Temp Log records only the change. No script update needed — the Temp Log already knew how to answer. |

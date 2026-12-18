@@ -319,8 +319,28 @@ button:focus-visible {
   }
 }
 
+/* A counted night with no final sales blinks until it is typed (v1.37.0):
+   each blank costs the Dough Log that night's evening and whole-day points. */
+.card.needs-sales {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  animation: outline-blink 1.2s ease-in-out infinite;
+}
+
+@keyframes outline-blink {
+  0%,
+  100% {
+    outline-color: var(--accent);
+  }
+  50% {
+    outline-color: transparent;
+  }
+}
+
+/* Without motion the outline simply stays lit. */
 @media (prefers-reduced-motion: reduce) {
-  .status-pill::before {
+  .status-pill::before,
+  .card.needs-sales {
     animation: none !important;
   }
 }

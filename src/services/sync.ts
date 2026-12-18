@@ -137,8 +137,9 @@ function emptyDay(now: number): DayEntry {
   return { form: {}, rounding: null, bibleOverride: null, ...freshMeta(now) };
 }
 
+/** Born on this phone, nothing typed yet (see `EonEntry.typedKeys`). */
 function emptyEon(now: number): EonEntry {
-  return { form: {}, ...freshMeta(now) };
+  return { form: {}, typedKeys: [], ...freshMeta(now) };
 }
 
 function emptyTemps(now: number): TempsEntry {

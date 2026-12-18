@@ -52,6 +52,15 @@ export interface DayEntry extends SyncMeta {
 
 export interface EonEntry extends SyncMeta {
   form: Record<string, string>;
+  /**
+   * The boxes typed into a record BORN on this phone (v1.37.0), emptied ones
+   * included. Its save carries only the columns behind them, so a box this
+   * phone never knew (a night's closing counts while the sheet is still
+   * loading) is never sent as a blank, and a blank would CLEAR the cell.
+   * Absent on a record taken from the sheet: the phone has seen every value
+   * there, so its whole row goes, exactly as before.
+   */
+  typedKeys?: string[];
 }
 
 export interface TempsEntry extends SyncMeta {

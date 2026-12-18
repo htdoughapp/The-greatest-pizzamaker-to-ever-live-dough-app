@@ -111,7 +111,7 @@ build less.**
 - **EON outlook** (`record.outlook`, ported from the owner's other app so the two match): per size, `diff` = have − need in balls and `trays` = the NEAREST tray, signed — `sign(diff) × round(|diff| ÷ perTray) || 0`, where the `|| 0` kills the `-0` a sub-tray shortage would otherwise produce. Sicilian is balls-only on screen and clamped at 0. PM sales is not on screen (the owner asked for it gone) and not computed in the app at all: the Dough Log derives it for the `PM Dough Use` tab.
 - **Tomorrow's forecast on the EON page overrides the 2 PM one.** The box shows the afternoon's figure as its PLACEHOLDER until something is typed (v1.31.0 — as the box's value it snapped back the moment it was backspaced to empty, so it could never be cleared and retyped); a typed figure wins (`needSource: 'manualForecast'`), and clearing it hands back. It is screen-only, like the EON Boli count: the sheet holds neither, so both live on the phone that typed them (a re-read keeps them, v1.32.0; another phone never sees them).
 - **PM use** — dough used since 2 PM = Estimated Dough After Gang − EON count. A count that ROSE reads as a NEGATIVE figure (v1.33.0 — it read blank before; see the audit note under Storage & sync). **`deriveUse` in `dough/Code.gs` is the ONE definition** of PM, AM and All Day use (v1.30.0); the app's own copies (`pmUse`, `computeAmUse`) were removed in v1.31.0 once nothing read them. The app writes none of the three use tabs.
-- **AM use** — dough used before 2 PM = yesterday's EON count − this afternoon's 2 PM count. Blank when yesterday has no EON row (a closed day). Recorded on `AM Dough Use` by the Dough Log, same as PM.
+- **AM use** — dough used before 2 PM = the previous close's EON count − this afternoon's 2 PM count. The previous close is yesterday's, or for a Tuesday, Saturday's across the empty closed Sunday and Monday (`previousClose`, v1.37.0 — owner's choice Dec 2026, replacing "yesterday exactly"; see Storage & sync). Blank when there is no such close. Recorded on `AM Dough Use` by the Dough Log, same as PM.
 - **All Day use** (v1.30.0) — AM + PM for the same date, both halves known, against the night's takings; the `All Day Dough Use` tab. With both halves it is simply close-to-close — the 2 PM count cancels out of the sum. The self-building bible learns from all three kinds of point together.
 - **Stations** (walking order, for the temps page): Pizza 1, Pizza Lowboy, Pizza 2, Slice, Salad, Reach-In, Walk-In, Freezer.
 - **Temp slots** — before 11:00 → Morning; 11:00–17:00 → 2 PM; after → Night.
@@ -153,6 +153,12 @@ build less.**
 - One global stylesheet of tokens + component classes; no framework, and **no inline `style=`
   except to pass a `--size` value**. Numbered badges are one global sequence (00 date, 01 sales,
   02 counts, 03 day's work, 04 by size, 08 EON outlook, 09 temps).
+- **The FINAL SALES card blinks while the sales are owed** (v1.37.0, owner's choice). When any
+  count box is filled and final sales is blank, `finalSalesMissing(form)` in
+  `features/eon/formState.ts` puts `needs-sales` on the card: a 2px `--accent` outline on the
+  `outline-blink` keyframe, held steady under `prefers-reduced-motion`. The rule is the same
+  tonight and on a past night opened from the sheet. Why: a night with no final sales loses its
+  PM and All Day points for good. The Dough Log marks the same cell amber.
 
 ## Storage & sync facts
 
@@ -224,9 +230,9 @@ build less.**
   `PM Dough Use` and `All Day Dough Use` in full, one row per recorded night, then refits. The app
   writes NONE of those three tabs and no `New Bieblerb` row (a phone-local morning once vanished
   on a second phone or after a wipe and understated the day). Three kinds of point per night per
-  size: AM = YESTERDAY'S EON count − 2 PM count against the 2 PM row's Current Sales (yesterday
-  exactly, owner's rule Aug 2026 "just to be extra safe": a gap abstains, no lookback across
-  closed days); PM = Estimated Dough After Gang −
+  size: AM = the PREVIOUS CLOSE's EON count − 2 PM count against the 2 PM row's Current Sales
+  (yesterday's close, or Saturday's for a Tuesday — `previousClose`, v1.37.0; any other gap
+  abstains); PM = Estimated Dough After Gang −
   EON count against EON Sales − Current Sales; All Day = the two added against EON Sales. A half
   drops on its own (no row or a blank count; a count that ROSE stays in as a negative,
   v1.33.0); the All Day point needs both halves; each point needs takings on its own scale, so a morning still counts on a
@@ -280,12 +286,78 @@ build less.**
   when the last recorded day typed tomorrow's forecast 0; otherwise it is a working day nobody
   recorded and the run stops. A line with a slope not above zero publishes nothing. **Forecasts
   are never used here — only current sales and final sales** (owner's instruction). Tested and
-  deliberately left alone, don't re-litigate: the "yesterday exactly" morning rule (Saturday's
-  close for Tuesdays moves no suggestion by more than a ball); the ratio outlier rule (drops high
+  deliberately left alone, don't re-litigate: the Tuesday rule below (the owner chose it in Dec
+  2026 over the Aug 2026 "yesterday exactly", which this audit had measured as moving no
+  suggestion by more than a ball either way); the ratio outlier rule (drops high
   nights more than low, but removing it moves the answer ≤ 2%); pooling the three kinds; no "ran
   out" rule (only Sicilian ever closes at zero); rows above the highest recorded day ($16.2k)
   are an extension of the line; the suggestion is TYPICAL use, like the hand bible (owner). The
-  evening figure rests on the gang making exactly the FINAL trays — owner confirmed they do.
+  evening figure rests on the gang making exactly the FINAL trays — owner confirmed they do
+  (the exception is a "closed tomorrow" Saturday — see the Tuesday rule).
+- **A Tuesday morning counts from Saturday's close** (v1.37.0, owner's choice Dec 2026, replacing
+  the Aug 2026 "yesterday exactly"; 1.20.0 once reached back up to a week over ANY gap, which is
+  not this). `previousClose(index, date)` in `dough/Code.gs`: yesterday's EON row as before;
+  otherwise it walks back over `CLOSED_WEEKDAYS` (`isClosedWeekday`, now shared with
+  `runTotals`) holding NO 2 PM, after-gang or EON row, at most 7 steps, to the last close. It
+  returns nothing when (a) the walk meets an open weekday with no close; (b) a closed day holds a
+  row — somebody worked it, so dough moved unmeasured (the stray Aug 16 copy blocks Aug 18 until
+  it is RESET); or (c) the walked-to close's 2 PM row typed tomorrow's forecast 0. "Closed
+  tomorrow" plans no make, and the one such Saturday with counts (Sep 2026) shows the gang made
+  Tuesday's dough anyway, off the record: its evening reads far too low and is marked an outlier.
+  Made before the close, the close counted it; made on the Tuesday morning, it would hide that
+  morning's use. Nobody wrote down which, so it abstains. Yesterday's own close is NOT checked
+  for tomorrow-0 (unchanged). Replayed on the real log (scratchpad, Dec 2026): regular +21–24
+  points per size (to 209–219 from 91–95 nights), peach +4–7. Within recorded sales no
+  suggestion moved more than a ball; the most was 2, at $17,750, past the highest night.
+  `Levelled by` moved 0.04 at most (regular Sic). The Ignored text stays *no close yesterday*, because the sheet's
+  grey rule matches it. `runTotals` is unchanged and still crosses a closed-tomorrow Saturday, so
+  an off-record make there understates that run (known, small). README tells the owner to type
+  Tuesday's forecast on Saturdays. Tests: `closedTomorrow()` in `backend.test.ts`; the two
+  levelling tests' heavy Tuesdays now sit behind such Saturdays, so they stay off the line.
+- **The Dough Log's look was applied by hand, through the Sheets connection** (v1.37.0, Dec 2026).
+  No code writes it and none needs to.
+  - What it is: tab order and colours by group (2 PM blue, close purple, use green, bibles red —
+    the app's palette); the header row and Date column frozen; tinted, wrapped headings with each
+    size in its colour; paper banding; column widths; one-line notes on the headings (2 PM, EON,
+    after-gang, the use tabs, the New Bieblerb stats block).
+  - 22 conditional-format rules. They change colour only; their formulas live inside the rules,
+    never in cells. Grey = left out of the fit: the whole row for a row-level Ignored reason, one
+    cell for a size-named one. Red = a negative use. Grey comes first, so it wins. Amber on EON
+    marks a counted night's blank or 0 sales and a blank size beside counted ones. Amber on 2 PM
+    marks a blank size and a blank Current Sales.
+  - NO number formats on the record tabs: the app reads display values (Google rule 5).
+  - The script keeps all of it. `clearContent` and the headings' `setValues` keep formats and
+    notes, and `setFrozenRows(1)` leaves the frozen column. The exception is `writeBibles`'
+    `clear()`: it strips the two mirrors' cell styling whenever the bibles change. Tab colour,
+    widths and freezes survive even that.
+  - The seven app-written tabs were sorted by date (Dec 18, outside save windows; values verified
+    identical before and after). Sorting is safe because every read and write finds its row by
+    date (`prepareUpsert`, `loadTabIndex`, `rebuildBibleHistories`). Never sort mid-save:
+    `prepareUpsert` reads a row's position and writes to it a moment later.
+- **A blank the phone never knew is never sent** (EON, v1.37.0).
+  - The rule: an EON record BORN on this phone carries `typedKeys`. Born here means created by
+    typing, or the blank record RESET leaves (`emptyEon()` in `sync.ts`). The list holds every
+    box typed into it, emptied ones included (`applyEonEdit` in `engine.ts`). Its payload is
+    Date plus the columns behind those boxes only (`eonPayload` → `onlyTypedEonColumns` in
+    `mapping.ts`), or null when every kept column is blank.
+  - A record TAKEN FROM THE SHEET has no list and sends the whole row, as before: the phone has
+    seen every value, so its blank is a real blank. `applyFetchedToEntry` builds a fresh record,
+    which is how a fetch drops the list. Entries saved before 1.37.0 have no list either.
+  - Why (found Dec 2026): open a past night on a phone with no copy of it, and the form is blank
+    until the date fetch lands (~0.6–2 s). Typing a missed final sales in that window rightly
+    discards the fetch (`changeSeq`). But the whole-form payload then sent the four counts as
+    blanks, and blanks CLEAR cells, so the night's closing counts were wiped from the Dough Log.
+  - It needs no script change, because the merge-upsert is partial: `validateSave` checks, and
+    `prepareUpsert` writes, only the keys a row carries.
+  - A box typed and then emptied stays listed, so emptying it still clears the cell. RESET is
+    still the way to take a whole night back. Typing only the closing Boli or tomorrow's forecast
+    on a born-here record now sends nothing; before, it sent an all-blank row that the script
+    refused as an empty save.
+  - Known and left alone: the 2 PM page has the same window in principle, but its save also
+    carries the derived make and after-gang tabs. A partial form works those out as blank and
+    would retract them, so a column filter cannot fix it. It is rare (a past night, no phone copy,
+    typing within ~2 s) and a separate job if the owner asks.
+  - Don't "simplify" the list away, and never give a fetched record one.
 - **No secrets** (v1.4.0, owner's explicit request), and since v1.12.0 **no Settings page either**:
   both `/exec` addresses are constants in `src/services/sheets.ts`. A per-device Settings page meant
   a wiped phone silently lost its connection and read "can't reach the spreadsheet" — which is

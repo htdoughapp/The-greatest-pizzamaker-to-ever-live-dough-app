@@ -835,10 +835,11 @@ function rebuildBibleHistories() {
  * own morning figure came from one phone's copy of yesterday, and vanished on
  * a second phone or after a wipe.
  *
- * Yesterday exactly (owner's rule, Aug 2026 - "just to be extra safe"): a
- * morning whose previous close is older than one day abstains rather than
- * guesses. No lookback across closed days. This is the ONE definition of the
- * day's use - the app keeps no copy of it (removed in 1.31.0).
+ * A morning is measured from the close before it (previousClose): yesterday's,
+ * or across the shop's closed Sunday and Monday, Saturday's (owner's choice,
+ * Dec 2026 - it replaced "yesterday exactly"). Any other gap abstains rather
+ * than guesses. This is the ONE definition of the day's use - the app keeps no
+ * copy of it (removed in 1.31.0).
  *
  * Each of the three kinds is its own data point for the fit - a morning is a
  * complete observation of dough against takings even when the night was never
@@ -883,7 +884,7 @@ function deriveUse(index) {
     var twopmRow = index[T_IN][date] || null;
     var eonRow = index[T_EON][date] || null;
     var afterRow = index[T_AFTER][date] || null;
-    var lastEonRow = index[T_EON][addDaysIso(date, -1)] || null;
+    var lastEonRow = previousClose(index, date);
 
     var bucket = bibleBucket(twopmRow, date);
 
@@ -996,6 +997,40 @@ function bibleBucket(twopmRow, date) {
 /** Days the shop is normally shut (0 = Sunday, 1 = Monday) - owner, Nov 2026. */
 var CLOSED_WEEKDAYS = [0, 1];
 
+/** True on one of the shop's ordinary closed days ('YYYY-MM-DD', timezone-proof). */
+function isClosedWeekday(iso) {
+  var parts = iso.split('-');
+  var weekday = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))).getUTCDay();
+  return CLOSED_WEEKDAYS.indexOf(weekday) !== -1;
+}
+
+/**
+ * The close a morning is measured from (v1.37.0): yesterday's EON row, or,
+ * when yesterday was one of the shop's ordinary closed days, the close of the
+ * last open day before them - so a Tuesday counts from Saturday night. A
+ * closed day must be truly empty to walk across: a 2 PM, after-gang or EON row
+ * on it means somebody worked it, and an open day with no close stops the walk
+ * outright. A close whose 2 PM row typed tomorrow's forecast as 0 is no start
+ * either: "closed tomorrow" planned no dough for the next open day, so what it
+ * opened on was made off the record, at an hour nobody wrote down. Made before
+ * that close, the close counted it; made on the Tuesday morning, it would hide
+ * that morning's use. Abstain rather than guess. Null = no close.
+ */
+function previousClose(index, date) {
+  var day = addDaysIso(date, -1);
+  if (index[T_EON][day]) return index[T_EON][day];
+  for (var step = 0; step < 7 && isClosedWeekday(day); step++) {
+    if (index[T_IN][day] || index[T_AFTER][day]) return null;
+    day = addDaysIso(day, -1);
+    var eonRow = index[T_EON][day] || null;
+    if (eonRow) {
+      var twopmRow = index[T_IN][day] || null;
+      return twopmRow && numOrNull(twopmRow[4]) === 0 ? null : eonRow; // col E, Tomorrow's Forecast
+    }
+  }
+  return null;
+}
+
 /**
  * The tank total, per bible and size, over every unbroken run of days:
  *
@@ -1044,9 +1079,7 @@ function runTotals(index) {
       var twopmRow = index[T_IN][date] || null;
       var eonRow = index[T_EON][date] || null;
       if (!twopmRow && !eonRow) {
-        var parts = date.split('-');
-        var weekday = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))).getUTCDay();
-        if (CLOSED_WEEKDAYS.indexOf(weekday) === -1 && !holiday) bank(); // a working day nobody recorded
+        if (!isClosedWeekday(date) && !holiday) bank(); // a working day nobody recorded
         continue;
       }
       holiday = !!twopmRow && numOrNull(twopmRow[4]) === 0; // col E, Tomorrow's Forecast: 0 = closed tomorrow
