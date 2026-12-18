@@ -621,6 +621,14 @@ function seedEon(script: LoadedScript, date: string) {
   });
 }
 
+/** The 2 PM page's "closed tomorrow": tomorrow's forecast typed as 0. */
+function closedTomorrow(script: LoadedScript, date: string) {
+  post(script, {
+    type: 'day', date,
+    tabs: [{ tab: '2PM Dough Count', row: { Date: date, "Tomorrow's Forecast": 0 } }],
+  });
+}
+
 describe('the new bible builds itself as whole days accumulate', () => {
   it('derives each day as AM + PM from the recorded tabs, then fits', () => {
     const script = freshDough();
@@ -742,7 +750,7 @@ describe('the new bible builds itself as whole days accumulate', () => {
     expect(stats(script, 'New Bieblerb', 'Small')).toEqual(['Small', '6', '2', '2', '2', '2', '0']);
   });
 
-  it("the morning must come from the day before — any gap abstains (owner's rule)", () => {
+  it('the morning comes from the close before it — a gap on an open day abstains', () => {
     const script = freshDough();
     seedEon(script, '2026-09-01');
     // Yesterday's close exists: the day counts, morning and night.
@@ -751,9 +759,9 @@ describe('the new bible builds itself as whole days accumulate', () => {
     expect(build.getCell(2, 2)).toBe(4000);
     expect(build.getCell(2, 3)).toBe(40);
 
-    // Closed on the 3rd: the 4th has no yesterday, so it abstains outright —
-    // the sheet never guesses across a gap, and a PM-only figure is never
-    // passed off as a whole day. No row at all.
+    // Nothing on Thursday the 3rd, an open day: the 4th has no close to count
+    // from, so it abstains outright — the sheet never guesses across a gap,
+    // and a PM-only figure is never passed off as a whole day. No row at all.
     fullDay(script, '2026-09-04', 9000, 90, 'regular');
     expect(build.getCell(3, 1)).toBe('');
     expect(build.getCell(3, 2)).toBe('');
@@ -764,6 +772,65 @@ describe('the new bible builds itself as whole days accumulate', () => {
       .toEqual(['2026-09-04', '4500', '45', '45', '45', '45', 'regular', '']);
     expect(useRow(script, 'All Day Dough Use', '2026-09-04'))
       .toEqual(['2026-09-04', '9000', '', '', '', '', 'regular', 'no close yesterday']);
+  });
+
+  it('a Tuesday morning counts from Saturday night, across the closed Sunday and Monday (owner, Dec 2026)', () => {
+    const script = freshDough();
+    post(script, { ...biblesToPayload(bibles) });
+    seedEon(script, '2026-09-04'); // Friday
+    fullDay(script, '2026-09-05', 6000, 60, 'regular'); // Saturday
+    fullDay(script, '2026-09-08', 4000, 40, 'regular'); // Tuesday
+    // Saturday closed on 100 a size and Tuesday's 2 PM count was 80: 20 used.
+    expect(useRow(script, 'AM Dough Use', '2026-09-08'))
+      .toEqual(['2026-09-08', '2000', '20', '20', '20', '20', 'regular', '']);
+    expect(useRow(script, 'All Day Dough Use', '2026-09-08'))
+      .toEqual(['2026-09-08', '4000', '40', '40', '40', '40', 'regular', '']);
+    expect(stats(script, 'New Bieblerb', 'Indi').slice(1, 6)).toEqual(['6', '2', '2', '2', '2']);
+  });
+
+  it('…but not from a Saturday that said "closed tomorrow", nor across a closed day that holds a row', () => {
+    const saturday = () => {
+      const script = freshDough();
+      seedEon(script, '2026-09-04');
+      fullDay(script, '2026-09-05', 6000, 60, 'regular');
+      return script;
+    };
+
+    // "Closed tomorrow" planned no dough for the next open day, so whatever
+    // Tuesday opened on was made off the record.
+    const closed = saturday();
+    closedTomorrow(closed, '2026-09-05');
+
+    // A Monday somebody worked and never closed: dough moved, unmeasured.
+    const worked = saturday();
+    post(worked, {
+      type: 'day', date: '2026-09-07',
+      tabs: [{ tab: '2PM Dough Count', row: { Date: '2026-09-07', 'Current Sales': 1000, 'Indi Count': 90,
+        'Small Count': 90, 'Large Count': 90, 'Sic Count': 90 } }],
+    });
+
+    // A stray row left on the Sunday blocks the walk the same way.
+    const stray = saturday();
+    post(stray, {
+      type: 'day', date: '2026-09-06',
+      tabs: [{ tab: 'Estimated Dough After Gang', row: { Date: '2026-09-06', Indi: 100, Small: 100, Large: 100, Sic: 100 } }],
+    });
+
+    const tue = '2026-09-08';
+    fullDay(closed, tue, 4000, 40, 'regular');
+    fullDay(worked, tue, 4000, 40, 'regular');
+    fullDay(stray, tue, 4000, 40, 'regular');
+    // Each Tuesday: no morning and no whole day [AM, All Day, PM] - the evening still counts.
+    const unmeasured = ['no close yesterday', 'no close yesterday', ''];
+    expect([useRow(closed, 'AM Dough Use', tue)[7], useRow(closed, 'All Day Dough Use', tue)[7],
+      useRow(closed, 'PM Dough Use', tue)[7]], 'closed tomorrow').toEqual(unmeasured);
+    expect([useRow(worked, 'AM Dough Use', tue)[7], useRow(worked, 'All Day Dough Use', tue)[7],
+      useRow(worked, 'PM Dough Use', tue)[7]], 'worked Monday').toEqual(unmeasured);
+    expect([useRow(stray, 'AM Dough Use', tue)[7], useRow(stray, 'All Day Dough Use', tue)[7],
+      useRow(stray, 'PM Dough Use', tue)[7]], 'stray Sunday row').toEqual(unmeasured);
+    // The worked Monday's own morning does count from Saturday night.
+    expect(useRow(worked, 'AM Dough Use', '2026-09-07'))
+      .toEqual(['2026-09-07', '1000', '10', '10', '10', '10', 'regular', '']);
   });
 
   it('a day the gang total never reached has no evening and no whole day — but keeps its morning', () => {
@@ -1677,9 +1744,12 @@ describe("the line's height comes from the totals (v1.33.0)", () => {
     for (const week of WEEKS) {
       for (const date of week) {
         const sales = salesFor(i++);
-        const tuesday = new Date(`${date}T12:00:00Z`).getUTCDay() === 2;
-        const use = Math.round(sales * (tuesday ? tuesdayRate : 0.01));
+        const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+        const use = Math.round(sales * (weekday === 2 ? tuesdayRate : 0.01));
         fullDay(script, date, sales, use, 'regular');
+        // A heavier Tuesday is kept off the morning and whole-day points the
+        // way the real log can: its Saturday said "closed tomorrow" (v1.37.0).
+        if (weekday === 6 && tuesdayRate !== 0.01) closedTomorrow(script, date);
         used += use;
         sold += sales;
       }
@@ -1717,9 +1787,10 @@ describe("the line's height comes from the totals (v1.33.0)", () => {
     const script = freshDough();
     post(script, { ...biblesToPayload(bibles) });
     // Tuesdays use twice the dough per dollar. They have no morning and no
-    // whole-day point (no close the day before), so the line through the
-    // single days barely hears them - but the totals hear every ball.
+    // whole-day point (their Saturdays said "closed tomorrow"), so the line
+    // through the single days barely hears them - but the totals hear every ball.
     const { used, sold } = weeks(script, 0.02);
+    expect(stats(script, 'New Bieblerb', 'Indi').slice(3, 6)).toEqual(['12', '14', '12']); // AM, PM, All Day
     const first = bibles.regular.rows[0]!;
     const level = used / (0.01 * sold);
     expect(level).toBeGreaterThan(1.1);
@@ -1736,7 +1807,9 @@ describe("the line's height comes from the totals (v1.33.0)", () => {
     post(script, { ...biblesToPayload(bibles) });
     seedEon(script, '2026-09-01');
     WEEKS[0]!.forEach((date, i) => fullDay(script, date, salesFor(i), salesFor(i) * 0.01, 'regular'));
+    closedTomorrow(script, '2026-09-05'); // so Tuesday has an evening point only
     fullDay(script, '2026-09-08', 6000, 180, 'regular'); // a Tuesday at three times the rate (count stays above zero)
+    expect(stats(script, 'New Bieblerb', 'Indi').slice(3, 6)).toEqual(['4', '5', '4']); // AM, PM, All Day
     const first = bibles.regular.rows[0]!;
     const [days, rate, levelled] = runStats(script, 'New Bieblerb', 'Indi');
     expect(days).toBe('5');
@@ -1760,10 +1833,7 @@ describe("the line's height comes from the totals (v1.33.0)", () => {
     seedEon(holiday, '2026-09-01');
     fullDay(holiday, '2026-09-02', 4000, 40, 'regular');
     fullDay(holiday, '2026-09-03', 5000, 50, 'regular');
-    post(holiday, { // Thursday says: closed tomorrow
-      type: 'day', date: '2026-09-03',
-      tabs: [{ tab: '2PM Dough Count', row: { Date: '2026-09-03', "Tomorrow's Forecast": 0 } }],
-    });
+    closedTomorrow(holiday, '2026-09-03'); // Thursday says: closed tomorrow
     fullDay(holiday, '2026-09-05', 6000, 60, 'regular');
     expect(runStats(holiday, 'New Bieblerb', 'Large')[0]).toBe('3');
   });

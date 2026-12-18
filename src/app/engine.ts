@@ -7,7 +7,7 @@ import { defaultConfig, type BibleId } from '../config';
 import { runDoughCalculation, runEonCalculation, selectBibleId } from '../core';
 import type { DoughDayRecord } from '../core/types';
 import { bibles } from '../data/bibles';
-import { emptyEonForm } from '../features/eon/formState';
+import { emptyEonForm, type EonForm } from '../features/eon/formState';
 import { keepTypedSplit, parseCounts, toNumOrNull } from '../features/shared/counts';
 import type { Rounding } from '../features/twoPm/DaysWork';
 import { emptyTwoPmForm, type TwoPmForm } from '../features/twoPm/formState';
@@ -20,8 +20,14 @@ import {
   loadEntry,
   saveEntry,
   type DateEntry,
+  type EonEntry,
 } from '../services/local';
-import { dayRecordToTabWrites, eonRecordToTabWrites } from '../services/mapping';
+import {
+  dayRecordToTabWrites,
+  eonRecordToTabWrites,
+  onlyTypedEonColumns,
+  type TabWrite,
+} from '../services/mapping';
 import { DOUGH_URL, TEMPS_URL } from '../services/sheets';
 import { createSyncEngine, type RecordType } from '../services/sync';
 import { hasAnyReading, tempsEntryToPayload, type TempReadings } from '../services/tempsService';
@@ -79,6 +85,42 @@ export function buildDayRecord(
     bibles,
     cfg,
   );
+}
+
+/**
+ * One edit to an EON record. A record born on this phone also notes the boxes
+ * the edit touched, emptied ones included, so emptying a box still clears its
+ * cell (see `EonEntry.typedKeys`). A record taken from the sheet has no list
+ * and is never given one.
+ */
+export function applyEonEdit(rec: EonEntry, patch: Partial<EonForm>): void {
+  rec.form = { ...emptyEonForm, ...rec.form, ...patch };
+  if (rec.typedKeys) rec.typedKeys = [...new Set([...rec.typedKeys, ...Object.keys(patch)])];
+}
+
+/**
+ * The EON save for a date: the closing count and the final sales. Nothing
+ * from the afternoon goes (the Dough Log works out the night's use itself),
+ * so no day record is needed to build it. A record born on this phone sends
+ * only the columns behind the boxes typed into it (`onlyTypedEonColumns`); a
+ * record taken from the sheet sends its whole row.
+ */
+export function eonPayload(
+  date: string,
+  eon: EonEntry | undefined,
+): { type: 'eon'; date: string; tabs: TabWrite[] } | null {
+  if (!eon || !formHasContent(eon.form)) return null;
+  const eonForm = { ...emptyEonForm, ...eon.form };
+  const record = runEonCalculation(
+    { date, counts: parseCounts(eonForm), finalSalesRaw: toNumOrNull(eonForm.finalSales) },
+    null,
+    bibles,
+    cfg,
+  );
+  const tabs = eonRecordToTabWrites(record);
+  if (!eon.typedKeys) return { type: 'eon', date, tabs };
+  const typed = onlyTypedEonColumns(tabs, eon.typedKeys);
+  return typed ? { type: 'eon', date, tabs: typed } : null;
 }
 
 /**
@@ -172,21 +214,7 @@ export const engine = createSyncEngine({
       const record = buildDayRecord(date, form, day.rounding, day.bibleOverride ?? undefined, day.forecastRound ?? null);
       return { type: 'day', date, tabs: dayRecordToTabWrites(record) };
     }
-    if (type === 'eon') {
-      const eon = entry.eon;
-      if (!eon || !formHasContent(eon.form)) return null;
-      const eonForm = { ...emptyEonForm, ...eon.form };
-      // The EON save carries the closing count and the final sales — nothing
-      // from the afternoon (the Dough Log works out the night's use itself),
-      // so no day record is needed to build it.
-      const record = runEonCalculation(
-        { date, counts: parseCounts(eonForm), finalSalesRaw: toNumOrNull(eonForm.finalSales) },
-        null,
-        bibles,
-        cfg,
-      );
-      return { type: 'eon', date, tabs: eonRecordToTabWrites(record) };
-    }
+    if (type === 'eon') return eonPayload(date, entry.eon);
     return entry.temps ? tempsEntryToPayload(date, entry.temps, cfg) : null;
   },
   post: (target, payload, opts) =>

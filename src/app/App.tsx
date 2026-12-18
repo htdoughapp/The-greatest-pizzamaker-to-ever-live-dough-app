@@ -16,6 +16,7 @@ import { addDays, clearDateOnSheet, fetchDate } from '../services/doughService';
 import { KEEP_DAYS, pruneOldDates, sweepStaleKeys, type DateEntry } from '../services/local';
 import { fetchDayTemps, hasAnyReading } from '../services/tempsService';
 import {
+  applyEonEdit,
   applyFetchedTemps,
   applyFetchedToEntry,
   buildDayRecord,
@@ -302,9 +303,7 @@ export default function App() {
 
   function editEon(patch: Partial<EonForm>) {
     setEonForm((f) => ({ ...f, ...patch }));
-    engine.edit(date, 'eon', (rec) => {
-      rec.form = { ...emptyEonForm, ...rec.form, ...patch };
-    });
+    engine.edit(date, 'eon', (rec) => applyEonEdit(rec, patch));
   }
 
   function editTemp(slot: TempSlot, station: string, value: string) {

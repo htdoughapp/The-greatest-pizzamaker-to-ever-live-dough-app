@@ -9,6 +9,7 @@ import {
   eonCountRowToFinalSales,
   eonRecordToTabWrites,
   hashString,
+  onlyTypedEonColumns,
   salesRowToBible,
   salesRowToFields,
   summaryRowsToHistory,
@@ -160,6 +161,52 @@ describe('eonRecordToTabWrites — the close', () => {
       'EON Large Count': 154,
       'EON Sic Count': 2,
     });
+  });
+});
+
+describe('onlyTypedEonColumns — a box this phone never knew is never sent (v1.37.0)', () => {
+  /** The close as the screen holds it: only what is listed was ever filled in. */
+  const closeOf = (filled: Partial<Record<keyof ReturnType<typeof counts>, number>>, finalSalesRaw: number | null) =>
+    eonRecordToTabWrites(
+      runEonCalculation({ date: '2026-01-15', counts: counts(filled), finalSalesRaw }, null, bibles, defaultConfig),
+    );
+
+  it('a missed final sales typed before the night has loaded sends the sales and nothing else', () => {
+    // The four count boxes are blank on screen, so the whole row would CLEAR them.
+    const writes = closeOf({}, 7.9);
+    expect(writes[0]!.row['EON Indi Count']).toBe('');
+    expect(onlyTypedEonColumns(writes, ['finalSales'])).toEqual([
+      { tab: 'EON Dough Count', row: { Date: '2026-01-15', 'EON Sales': 7900 } },
+    ]);
+  });
+
+  it('a size goes when either of its boxes was typed, worked out from both', () => {
+    expect(onlyTypedEonColumns(closeOf({ indiSingles: 4 }, null), ['indiSingles'])).toEqual([
+      { tab: 'EON Dough Count', row: { Date: '2026-01-15', 'EON Indi Count': 4 } },
+    ]);
+    expect(onlyTypedEonColumns(closeOf({ sicSingles: 2 }, null), ['sicSingles'])).toEqual([
+      { tab: 'EON Dough Count', row: { Date: '2026-01-15', 'EON Sic Count': 2 } },
+    ]);
+  });
+
+  it('the boxes with no column (closing Boli, tomorrow\u2019s forecast) send nothing at all', () => {
+    const writes = closeOf({ boliTrays: 6 }, null);
+    expect(onlyTypedEonColumns(writes, ['boliTrays', 'boliSingles', 'manualTomorrowForecast'])).toBeNull();
+  });
+
+  it('a box typed and then emptied still clears its cell, but never on its own', () => {
+    const writes = closeOf({}, 7.9);
+    expect(onlyTypedEonColumns(writes, ['finalSales', 'largeTrays'])).toEqual([
+      { tab: 'EON Dough Count', row: { Date: '2026-01-15', 'EON Sales': 7900, 'EON Large Count': '' } },
+    ]);
+    // Blanks alone are refused by the script, and an empty record sends nothing.
+    expect(onlyTypedEonColumns(closeOf({}, null), ['largeTrays'])).toBeNull();
+  });
+
+  it('every box typed is the whole row, exactly as before', () => {
+    const writes = eonRecordToTabWrites(eonRecord);
+    const everyBox = ['finalSales', 'indiTrays', 'smallSingles', 'largeTrays', 'sicSingles'];
+    expect(onlyTypedEonColumns(writes, everyBox)).toEqual(writes);
   });
 });
 

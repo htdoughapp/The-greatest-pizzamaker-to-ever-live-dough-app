@@ -635,6 +635,35 @@ describe('reset (§4)', () => {
   });
 });
 
+describe('an EON record born on this phone keeps a list of what was typed (v1.37.0)', () => {
+  it('a record started by typing starts its list empty, for the edit to fill', () => {
+    const world = makeWorld();
+    let seen: string[] | undefined;
+    world.engine.edit(D, 'eon', (rec) => {
+      seen = rec.typedKeys && [...rec.typedKeys];
+    });
+    expect(seen).toEqual([]);
+  });
+
+  it('the blank record RESET leaves is born here too', () => {
+    const world = makeWorld();
+    world.engine.reset(D);
+    expect(world.engine.getEntry(D).eon?.typedKeys).toEqual([]);
+  });
+
+  it('a record taken from the sheet has no list, so it keeps sending its whole row', () => {
+    const world = makeWorld();
+    world.engine.applyFetched(D, FROM_DOUGH_SHEET, (entry) => {
+      entry.eon = { form: { finalSales: '7.9' }, updatedAt: 0, syncedAt: 0, ackHash: null, rejectedReason: null };
+    });
+    let seen: string[] | undefined = ['not called'];
+    world.engine.edit(D, 'eon', (rec) => {
+      seen = rec.typedKeys;
+    });
+    expect(seen).toBeUndefined();
+  });
+});
+
 describe('per-record status — a screen speaks only for what it edits', () => {
   it('a dough failure never makes a saved temp read as unsaved', async () => {
     const world = makeWorld();

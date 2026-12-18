@@ -187,6 +187,45 @@ export function eonRecordToTabWrites(record: EonRecord): TabWrite[] {
 }
 
 /**
+ * The EON boxes behind each `EON Dough Count` column. The closing Boli count
+ * and tomorrow's forecast have no column: they are screen-only.
+ */
+const EON_COLUMN_BOXES: Record<string, readonly string[]> = {
+  'EON Sales': ['finalSales'],
+  'EON Indi Count': ['indiTrays', 'indiSingles'],
+  'EON Small Count': ['smallTrays', 'smallSingles'],
+  'EON Large Count': ['largeTrays', 'largeSingles'],
+  'EON Sic Count': ['sicSingles'],
+};
+
+/**
+ * An EON save cut down to the Date and the columns behind the boxes typed on
+ * this phone (v1.37.0). The script writes only the columns a row carries, so
+ * a missed final sales typed before the night's counts have loaded fills in
+ * the sales and leaves the counts alone; sent whole, the four boxes still
+ * blank on screen would have cleared the night's closing count.
+ *
+ * Null when nothing kept has a value: the script refuses a save of blanks
+ * alone, and the app already sends nothing for an empty record. RESET is how
+ * a night is taken back.
+ */
+export function onlyTypedEonColumns(writes: TabWrite[], typedKeys: readonly string[]): TabWrite[] | null {
+  const typed = new Set(typedKeys);
+  let anyValue = false;
+  const kept = writes.map(({ tab, row }) => {
+    const out: TabWrite['row'] = { Date: row.Date ?? '' };
+    for (const [column, boxes] of Object.entries(EON_COLUMN_BOXES)) {
+      const value = row[column];
+      if (value === undefined || !boxes.some((box) => typed.has(box))) continue;
+      out[column] = value;
+      if (value !== '') anyValue = true;
+    }
+    return { tab, row: out };
+  });
+  return anyValue ? kept : null;
+}
+
+/**
  * What the owner TAPPED, not what the night resolved to — blank means "auto".
  * Writing the resolved direction instead would freeze tonight's answer into the
  * record, so a reloaded night would stop re-resolving as its inputs change.

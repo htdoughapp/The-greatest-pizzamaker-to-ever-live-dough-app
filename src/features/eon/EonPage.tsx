@@ -20,7 +20,7 @@ import { fmtMaybe, parseCounts, toNumOrNull } from "../shared/counts";
 import { numericChangeHandler } from "../shared/inputs";
 import { SectionHead } from "../shell/SectionHead";
 import { DollarEcho } from "../twoPm/SalesCard";
-import type { EonForm } from "./formState";
+import { finalSalesMissing, type EonForm } from "./formState";
 
 const OUTLOOK_ROWS: { key: SizeKey; name: string; color: string }[] = [
   { key: "indi", name: "INDI", color: "var(--indi)" },
@@ -105,7 +105,7 @@ export function EonPage(props: {
           title="End of Night Sales"
           note="DOLLARS · 10 = $10,000"
         />
-        <div className="card">
+        <div className={finalSalesMissing(form) ? "card needs-sales" : "card"}>
           <div className="field-row">
             <span className="label">FINAL SALES</span>
             <div className="input-wrap">
