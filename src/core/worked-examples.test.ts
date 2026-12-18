@@ -84,23 +84,23 @@ describe('worked example — the 2 PM session', () => {
     expect(record.boliTrays).toBe(4);
   });
 
-  it('total 47 trays → 47/11 batches; the slow-day rule settles on DOWN', () => {
+  it('total 47 trays → 47/11 batches; untapped it rounds UP', () => {
     // 2 + 17 + 23 + 1 + 4 = 47 → 4.27…
     expect(record.totalTrays).toBe(47);
     expect(record.exactBatches).toBeCloseTo(47 / 11, 10);
-    // Both forecasts (7,200 and 9,100) are under $13,000, so this is a slow
-    // day: 47 is 3 past a whole batch, inside the slow-day window of 5, so it
-    // rounds down on its own. Both options are still built for the pills.
-    expect(record.rounding.slowDay).toBe(true);
-    expect(record.chosenBatchOption).toBe('down');
+    // Nothing tapped, so the batch count rounds up to 5 — on any night,
+    // whatever the forecasts (before v1.36.0 these two, both under $13,000,
+    // made a "slow day" that shed the 3 trays). Both options are still built
+    // for the pills.
+    expect(record.chosenBatchOption).toBe('up');
     expect(record.rounding.batchesAuto).toBe(true);
     expect(record.batchDown).not.toBeNull();
     expect(record.batchUp).not.toBeNull();
   });
 
-  it('a tapped pill overrides the slow-day settlement', () => {
-    const tapped = runDoughCalculation({ ...pmInputs, batchRound: 'up' }, bibles, defaultConfig);
-    expect(tapped.chosenBatchOption).toBe('up');
+  it('a tapped Round down overrides the default', () => {
+    const tapped = runDoughCalculation({ ...pmInputs, batchRound: 'down' }, bibles, defaultConfig);
+    expect(tapped.chosenBatchOption).toBe('down');
     expect(tapped.rounding.batchesAuto).toBe(false);
   });
 

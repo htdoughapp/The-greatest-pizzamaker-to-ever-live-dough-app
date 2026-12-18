@@ -16,7 +16,7 @@ here holds, and what to do when something looks wrong.
 
 | Page | What it's for |
 | --- | --- |
-| **2 PM** | The afternoon count. Type today's forecast, what's rung up so far, tomorrow's forecast, and what dough is on hand. It works out what tonight will use, what's left, what tomorrow needs, and how many trays to make — then settles on a batch count. **Round up / Round down is always there if you disagree.** |
+| **2 PM** | The afternoon count. Type today's forecast, what's rung up so far, tomorrow's forecast, and what dough is on hand. It works out what tonight will use, what's left, what tomorrow needs, and how many trays to make — then rounds up to whole batches. **Round down is always there if you want less.** |
 | **EON** | End of night. The closing count and the final sales figure. The outlook card then lays what's on hand beside what tomorrow needs, size by size, and tells you in trays and balls whether you're over or under. Tomorrow's forecast carries over from the 2 PM save; type in it and yours wins. |
 | **STATION TEMPS** | The eight stations in walking order, three times a day — Morning, 2 PM, Night. The app suggests the right one by the clock, and checks again whenever you come back to it. |
 
@@ -38,21 +38,19 @@ built in, so any phone that opens the page is already working.
 5. **Sicilian is the exception.** It is never set out and used the same day, so it just runs out:
    it never shows a negative, it is never in the set-out list, and tomorrow simply makes what
    tomorrow needs.
-6. **Trays into batches.** One mixer run is 11 trays. The app settles on a batch count itself — a
-   couple of trays past a whole batch rounds down rather than firing up the mixer again, and on a
-   quiet day it will shed up to five. **Round up / Round down is always there to overrule it**, and
-   tapping the one already chosen hands it back to the app. The tray difference is absorbed by Small
-   and Large, leaning Large.
-7. **Quiet days round down.** When both forecasts are under $13,000 the bible rounds down to the row
-   below rather than up — but never by more than $400, because that is more dough than one step
-   should ever shed. Every other night rounds up. The **Rounding** pair of buttons to overrule that
-   now sits in two places — at the foot of the **Sales & Forecast** card, and in the **Dough Bible**
-   drawer where it has always been. They are one switch, not two: tap either and both move, because
-   the same choice decides tonight's row and tomorrow's. Under **Sales left tonight** the card
-   prints `BIBLE ROW` and the figure, so you can see which line of the book that money is looked up
-   against. On a night when the $400 limit stops a round-down, that row simply stays *above* your
-   sales-left figure — the number shows you the limit held, rather than the card telling you it
-   rounded down when it didn't.
+6. **Trays into batches.** One mixer run is 11 trays. The app always rounds UP to the next whole
+   batch — those few extra trays are the cushion that keeps a busy night out of tomorrow's dough.
+   **Round down is there when you want less**, and tapping it again hands the night back to round
+   up. The tray difference is absorbed by Small and Large, leaning Large (60/40).
+7. **The bible rounds up too.** Between two rows the app always takes the higher one — every night,
+   whatever the forecast. **Round down** takes the row below instead, but never by more than $300,
+   because that is more dough than one step should ever shed. The **Rounding** pair of buttons sits
+   in two places — at the foot of the **Sales & Forecast** card, and in the **Dough Bible** drawer.
+   They are one switch, not two: tap either and both move, because the same choice decides tonight's
+   row and tomorrow's. Under **Sales left tonight** the card prints `BIBLE ROW` and the figure, so you
+   can see which line of the book that money is looked up against. On a night when the $300 limit
+   stops a round-down, that row simply stays *above* your sales-left figure — the number shows you
+   the limit held, rather than the card telling you it rounded down when it didn't.
 8. **Sicilian never drops to nothing.** If fewer than 8 are on hand, at least 1 gets made.
 9. **Boli** is never in the bible. Its rule is simply: top the count back up to 6 trays.
 
@@ -268,6 +266,7 @@ All four must pass before a push — they are the same four the robot runs.
 
 | | |
 | --- | --- |
+| **1.36.0** | **Everything rounds up now; rounding down is your call.** We were dipping into tomorrow's dough on too many nights, and a replay of recent real nights showed why: two rules were rounding DOWN on their own. A "quiet day" (both forecasts under $13,000) rounded the bible down — and every winter day counted as quiet — and the batch count shed up to five trays past a whole batch. Both rules are gone. The bible always takes the higher row and the batch always rounds up to the next whole batch; the **Round down** buttons are still there, and the bible's round-down now stops at $300 (it was $400). It does not mean making more dough: tomorrow's make takes off whatever is left, so it only means the dough is made a day before it is needed, and a few more trays are on hand at close. Past nights opened in the app now show the new rounding on screen — the Dough Log keeps what was really made — and the history importer still replays old nights under the old rules. |
 | **1.35.0** | **A full line-by-line review of the whole app, in four parts** (the two Google notebooks, the dough maths, the saving machinery, and the screen). The dough maths came through with nothing wrong. **Fixed:** (1) an edit could be kept on the phone and never sent if the phone's clock ever stepped backward (a time correction, or a clock set by hand) — every edit is now stamped strictly newer than the last save; (2) the red "Too high — check foods" box kept warning about a temperature that had been corrected (a typo of 52 fixed to 35 still showed 52) — it now goes by the latest reading, exactly as the graph line does; (3) RESET left a date's temperatures blank until you next came back to the app, and then they reappeared — they are read straight back now (RESET has never erased temperatures); (4) in the Dough Log, a fault in the new-bible suggestions after a close made the phone show OFFLINE — WILL RETRY for ever although the close had saved — the close is now kept and *Check the log* says what went wrong; (5) the bible-mirror save, the one save the Dough Log never checked, now refuses anything but plain numbers (anyone holding the public address could otherwise have written a formula into the notebook), and a save dated year 9999 or filed under a different date than its own is refused. **Faster:** opening a date or coming back to the app reads 2 of the Dough Log's 10 pages instead of all 10 (the read took about 2.2 seconds). **Tidier:** each count box is named by its size for screen readers, drawer headings stay on one line, and three unused helpers were removed. **The Dough Log script should be updated once** (the app keeps working until you do): open the Dough Data sheet → Extensions → Apps Script → paste in `apps-script/dough/Code.gs` → Save → Deploy → **Manage deployments** → pencil → Version: *New version* → Deploy. Do not use "New deployment", and do not archive the one that is there. The Temp Log script needs nothing. |
 | **1.34.0** | **Past temperatures show again, on any phone.** Open Station Temps and step back to an earlier date: its Morning, 2 PM and Night readings now come straight from the Temp Log, just as the 2 PM and EON pages always loaded their numbers from the Dough Log. Before, a temperature only ever showed on the phone that typed it — so after the move to the new web address (which starts every phone with empty storage), or on a new phone, or in a private window, every past date looked blank. Nothing was ever missing from the sheet. LOAD FROM SHEET on the Station Temps page now pulls the Temp Log too, and a "Loaded from the sheet" message no longer follows you onto another page. Readings loaded this way are never sent back as new measurements; changing one sends just that time slot, and the Temp Log records only the change. No script update needed — the Temp Log already knew how to answer. |
 | **1.33.4** | **Moved to the app's own accounts.** The code now lives on the `htdoughapp` GitHub account and the two notebooks are copies owned by the app's Google account, with their scripts deployed from there. The app talks only to the new notebooks. Every past night came across in the copies. Re-add the app to each phone's home screen from the new link. |

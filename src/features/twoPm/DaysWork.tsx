@@ -68,7 +68,7 @@ export function DaysWork(props: {
   onRounding: (direction: RoundDirection) => void;
 }) {
   const { record } = props;
-  // The direction in force — tapped, or worked out by the remainder rule.
+  // The direction in force — tapped, or up (the default).
   const chosen: BatchOption | null =
     record.chosenBatchOption === null
       ? null

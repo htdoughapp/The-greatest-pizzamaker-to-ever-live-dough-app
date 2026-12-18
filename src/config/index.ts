@@ -19,17 +19,12 @@ export interface SalesShorthandRule {
 }
 
 export interface BibleRoundingRule {
-  /** A slow day is both forecasts entered and both strictly under this. */
-  slowDayUnder: number;
-  /** On a slow day, never round a lookup down by more than this many dollars. */
+  /**
+   * The bible lookups always round UP between rows unless Round down is tapped,
+   * and a tapped round-down never drops more than this many dollars — a wider
+   * gap stays on the row above.
+   */
   maxRoundDownGap: number;
-}
-
-export interface BatchRoundingRule {
-  /** Trays past a whole batch that round DOWN on any day. */
-  downMaxOverAnyDay: number;
-  /** …widened to this on a slow day. */
-  downMaxOverSlowDay: number;
 }
 
 export interface SicMinimumRule {
@@ -79,7 +74,6 @@ export interface AppConfig {
   traysPerBatch: number;
   salesShorthand: SalesShorthandRule;
   bibleRounding: BibleRoundingRule;
-  batchRounding: BatchRoundingRule;
   sicMinimum: SicMinimumRule;
   peachSeason: SeasonWindow;
   batchAdjustSplit: BatchAdjustSplit;
@@ -98,8 +92,7 @@ export const defaultConfig: AppConfig = {
   boliTargetTrays: 6,
   traysPerBatch: 11,
   salesShorthand: { under: 100, multiplier: 1000 },
-  bibleRounding: { slowDayUnder: 13000, maxRoundDownGap: 400 },
-  batchRounding: { downMaxOverAnyDay: 2, downMaxOverSlowDay: 5 },
+  bibleRounding: { maxRoundDownGap: 300 },
   sicMinimum: { make: 1, waiverAt: 8 },
   peachSeason: { start: '07-01', end: '08-31' },
   batchAdjustSplit: { largeShare: 0.6 },

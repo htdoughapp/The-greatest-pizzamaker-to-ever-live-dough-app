@@ -454,19 +454,21 @@ describe("Sicilian minimum (owner's rule: at least 1 unless 8+ on hand)", () => 
   });
 });
 
-describe('the batch direction settles itself (a tapped pill still wins)', () => {
+describe('every rounding is UP unless Round down is tapped (v1.36.0)', () => {
   /**
    * Drive the tray total with Large alone: counted at zero, with nothing sold
    * tonight, its make IS tomorrow's need and its trays are ceil(need / 6).
-   * Every forecast below is an EXACT bible row, so the total does not shift
-   * with the rounding direction. Boli adds exactly one more tray when counted
-   * at 30 balls (36 − 30 = 6 → one tray).
+   * Every batch-test forecast below is an EXACT bible row, so the total does
+   * not shift with the rounding direction. Boli adds exactly one more tray when
+   * counted at 30 balls (36 − 30 = 6 → one tray). A $12,000 day with a
+   * tomorrow under $13,000 is what used to be a "slow day".
    */
   const night = (opts: {
     tomorrow: number;
-    slow: boolean;
+    today?: number;
     withBoli?: boolean;
     batchRound?: 'up' | 'down';
+    forecastRound?: 'up' | 'down';
   }) =>
     runDoughCalculation(
       {
@@ -476,61 +478,68 @@ describe('the batch direction settles itself (a tapped pill still wins)', () => 
           largeSingles: 0,
           ...(opts.withBoli ? { boliSingles: 30 } : {}),
         }),
-        todayForecastRaw: opts.slow ? 12 : 18,
-        currentSalesRaw: opts.slow ? 12 : 18,
+        todayForecastRaw: (opts.today ?? 18000) / 1000,
+        currentSalesRaw: (opts.today ?? 18000) / 1000,
         tomorrowForecastRaw: opts.tomorrow / 1000,
         batchRound: opts.batchRound,
+        forecastRound: opts.forecastRound,
       },
       bibles,
       defaultConfig,
     );
 
-  it('a slow day is BOTH forecasts under $13,000', () => {
-    expect(night({ tomorrow: 5700, slow: true }).rounding.slowDay).toBe(true);
-    expect(night({ tomorrow: 5700, slow: false }).rounding.slowDay).toBe(false);
-  });
-
-  it('1 or 2 trays past a whole batch rounds DOWN on any day', () => {
-    // Large need 72 → 12 trays (1 past 11); +1 Boli tray → 13 (2 past).
-    const one = night({ tomorrow: 5700, slow: false });
-    expect(one.totalTrays).toBe(12);
-    expect(one.chosenBatchOption).toBe('down');
-
-    const two = night({ tomorrow: 5700, slow: false, withBoli: true });
-    expect(two.totalTrays).toBe(13);
-    expect(two.chosenBatchOption).toBe('down');
-  });
-
-  it('3 to 5 past rounds UP on a busy day but DOWN on a slow one', () => {
-    // Large needs 79 / 87 / 94 → 14 / 15 / 16 trays → 3, 4, 5 past a batch.
-    for (const [tomorrow, total] of [[6300, 14], [6800, 15], [7200, 16]] as const) {
-      expect(night({ tomorrow, slow: false }).totalTrays).toBe(total);
-      expect(night({ tomorrow, slow: false }).chosenBatchOption).toBe('up');
-      expect(night({ tomorrow, slow: true }).chosenBatchOption).toBe('down');
+  it('1 to 6 trays past a whole batch all round UP, on a quiet night as on a busy one', () => {
+    // Large needs 72 / 79 / 87 / 94 / 99 → 12 / 14 / 15 / 16 / 17 trays;
+    // 72 plus the Boli tray makes 13. That is 1 to 6 past one batch of 11.
+    const cases = [
+      { tomorrow: 5700, withBoli: false, total: 12 },
+      { tomorrow: 5700, withBoli: true, total: 13 },
+      { tomorrow: 6300, withBoli: false, total: 14 },
+      { tomorrow: 6800, withBoli: false, total: 15 },
+      { tomorrow: 7200, withBoli: false, total: 16 },
+      { tomorrow: 7800, withBoli: false, total: 17 },
+    ];
+    for (const { tomorrow, withBoli, total } of cases) {
+      for (const today of [12000, 18000]) {
+        const n = night({ tomorrow, withBoli, today });
+        expect(n.totalTrays).toBe(total);
+        expect(n.chosenBatchOption).toBe('up');
+        expect(n.rounding.batchesAuto).toBe(true);
+        expect(n.batchUp!.batches).toBe(2);
+      }
     }
   });
 
-  it('6 past rounds UP even on a slow day', () => {
-    // Large need 99 → 17 trays, 6 past a whole batch.
-    const six = night({ tomorrow: 7800, slow: true });
-    expect(six.totalTrays).toBe(17);
-    expect(six.chosenBatchOption).toBe('up');
+  it('a tapped pill wins, and says it was tapped', () => {
+    const down = night({ tomorrow: 5700, today: 12000, batchRound: 'down' });
+    expect(down.chosenBatchOption).toBe('down');
+    expect(down.rounding.batchesAuto).toBe(false);
+    expect(down.batchDown!.batches).toBe(1);
+
+    const up = night({ tomorrow: 5700, batchRound: 'up' });
+    expect(up.chosenBatchOption).toBe('up');
+    expect(up.rounding.batchesAuto).toBe(false);
   });
 
-  it('a tapped pill wins over the rule, and says it was not auto', () => {
-    const auto = night({ tomorrow: 5700, slow: false });
-    expect(auto.chosenBatchOption).toBe('down');
-    expect(auto.rounding.batchesAuto).toBe(true);
+  it('the bible lookups round UP between rows, even on what used to be a slow day', () => {
+    // $9,000 today and $9,300 tomorrow: both under $13,000. Tomorrow sits
+    // between the 9,100 and 10,000 rows, and untapped it takes the row above.
+    const auto = night({ today: 9000, tomorrow: 9300 });
+    expect(auto.rounding.forecast).toBe('up');
+    expect(auto.rounding.forecastAuto).toBe(true);
+    expect(auto.tomorrowRowMatched!.sales).toBe(10000);
 
-    const tapped = night({ tomorrow: 5700, slow: false, batchRound: 'up' });
-    expect(tapped.chosenBatchOption).toBe('up');
-    expect(tapped.rounding.batchesAuto).toBe(false);
-    expect(tapped.batchUp!.batches).toBe(2);
+    // A tapped Round down takes the row below — $200 down, inside the cap.
+    const tapped = night({ today: 9000, tomorrow: 9300, forecastRound: 'down' });
+    expect(tapped.rounding.forecast).toBe('down');
+    expect(tapped.rounding.forecastAuto).toBe(false);
+    expect(tapped.tomorrowRowMatched!.sales).toBe(9100);
   });
 
   it('both options stay built, so either pill can be tapped', () => {
-    const n = night({ tomorrow: 6300, slow: false });
+    const n = night({ tomorrow: 6300 });
     expect(n.batchDown!.batches).toBe(1);
     expect(n.batchUp!.batches).toBe(2);
   });
 });
+

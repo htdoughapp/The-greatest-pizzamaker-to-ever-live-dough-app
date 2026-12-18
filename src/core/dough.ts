@@ -1,5 +1,5 @@
 import type { AppConfig, RoundDirection } from '../config';
-import { getBible, isSlowDay, lookupBibleRow, resolveForecastRound, rowToNeeds, selectBibleId } from './bible';
+import { getBible, lookupBibleRow, rowToNeeds, selectBibleId } from './bible';
 import { perTraySizes } from './bibleCompare';
 import { computeCountedSizes, computeHave } from './counting';
 import { normalizeSales } from './sales';
@@ -150,15 +150,10 @@ export function runDoughCalculation(
   const countedSizes = computeCountedSizes(inputs.counts);
   const have = computeHave(inputs.counts, config);
 
-  // Which way the bible rounds tonight. Resolved FIRST: it shifts both the use
-  // and the need, and with them every tray the batch rule is later judged on.
-  const slowDay = isSlowDay(todayForecast, tomorrowForecast, config);
-  const forecastRound = resolveForecastRound(
-    inputs.forecastRound,
-    todayForecast,
-    tomorrowForecast,
-    config,
-  );
+  // Which way the bible rounds tonight: UP unless Round down was tapped
+  // (v1.36.0 — there is no slow-day rule any more). One direction for BOTH
+  // lookups: it shifts the use and the need, and with them every tray after.
+  const forecastRound: RoundDirection = inputs.forecastRound ?? 'up';
 
   // Tonight: how much of what we have gets used before close.
   const tonightKnown = todayForecast !== null && currentSales !== null;
@@ -262,18 +257,12 @@ export function runDoughCalculation(
   }
   const exactBatches = totalTrays === null ? null : totalTrays / config.traysPerBatch;
 
-  // Which way the batch count rounds. A few trays past a whole batch is not
-  // worth a whole extra mixer run, so it rounds down: up to 2 over on any
-  // night, widening to 5 over on a slow one. A tapped pill wins outright.
-  let batchesRound: RoundDirection | null = null;
-  if (totalTrays !== null && totalTrays > 0) {
-    const over = totalTrays % config.traysPerBatch;
-    const rule = config.batchRounding;
-    const autoDown =
-      (over >= 1 && over <= rule.downMaxOverAnyDay) ||
-      (slowDay && over >= 1 && over <= rule.downMaxOverSlowDay);
-    batchesRound = inputs.batchRound ?? (autoDown ? 'down' : 'up');
-  }
+  // Which way the batch count rounds: UP to the next whole batch unless Round
+  // down was tapped (v1.36.0 — the remainder rule that shed a few trays past a
+  // batch is gone; those trays were the cushion against dipping into
+  // tomorrow's dough).
+  const batchesRound: RoundDirection | null =
+    totalTrays !== null && totalTrays > 0 ? (inputs.batchRound ?? 'up') : null;
 
   let batchDown: BatchOption | null = null;
   let batchUp: BatchOption | null = null;
@@ -324,7 +313,6 @@ export function runDoughCalculation(
     batchUp,
     chosenBatchOption: batchesRound,
     rounding: {
-      slowDay,
       forecast: forecastRound,
       forecastAuto: inputs.forecastRound == null,
       batches: batchesRound,

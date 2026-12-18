@@ -1,5 +1,5 @@
 import type { AppConfig, BibleId, RoundDirection } from '../config';
-import type { Bible, BibleRow, Bibles, Maybe, PerBibleSize } from './types';
+import type { Bible, BibleRow, Bibles, PerBibleSize } from './types';
 
 /** 'YYYY-MM-DD' → 'MM-DD'. */
 function monthDay(date: string): string {
@@ -23,45 +23,13 @@ export function getBible(bibles: Bibles, id: BibleId): Bible {
 }
 
 /**
- * A slow day: BOTH forecasts entered and both strictly under the gate. It is
- * the one condition that makes the bible lookups and the batch count round
- * down instead of up.
- */
-export function isSlowDay(
-  todayForecast: Maybe,
-  tomorrowForecast: Maybe,
-  config: AppConfig,
-): boolean {
-  const gate = config.bibleRounding.slowDayUnder;
-  return (
-    todayForecast !== null &&
-    tomorrowForecast !== null &&
-    todayForecast < gate &&
-    tomorrowForecast < gate
-  );
-}
-
-/**
- * Which way the bible lookups round tonight: a tapped pill wins outright,
- * otherwise a slow day rounds down and every other night rounds up.
- */
-export function resolveForecastRound(
-  stamp: RoundDirection | null | undefined,
-  todayForecast: Maybe,
-  tomorrowForecast: Maybe,
-  config: AppConfig,
-): RoundDirection {
-  return stamp ?? (isSlowDay(todayForecast, tomorrowForecast, config) ? 'down' : 'up');
-}
-
-/**
  * Find the row for a sales figure. Exact match wins. Below the lowest row →
  * lowest row; above the highest → highest.
  *
- * Between two rows the default is UP. Rounding DOWN takes the row below —
- * but never a drop of more than `maxRoundDownGap`, even when the direction was
- * tapped by hand: a wider gap is too much dough to shed on one lookup, so it
- * falls back to up.
+ * Between two rows the answer is UP — always, unless Round down was tapped
+ * (v1.36.0: the slow-day round-down is gone). A tapped round-down takes the
+ * row below, but never a drop of more than `maxRoundDownGap`: a wider gap is
+ * too much dough to shed on one lookup, so it stays on the row above.
  */
 export function lookupBibleRow(
   bible: Bible,

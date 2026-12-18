@@ -27,7 +27,7 @@ export interface TrayLine {
 
 const SIZES: SizeKey[] = ['indi', 'small', 'large', 'sic', 'boli'];
 
-/** The batch option in force: the tapped pill, or the one the remainder rule settled on. */
+/** The batch option in force: the tapped pill, or the round-up (the default). */
 function chosenOption(record: DoughDayRecord): BatchOption | null {
   if (record.chosenBatchOption === null) return null;
   return record.chosenBatchOption === 'down' ? record.batchDown : record.batchUp;

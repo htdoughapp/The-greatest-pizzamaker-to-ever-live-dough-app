@@ -43,9 +43,9 @@ export interface SyncMeta {
 
 export interface DayEntry extends SyncMeta {
   form: Record<string, string>;
-  /** The tapped BATCH-rounding pill. Null = let the remainder rule decide. */
+  /** The tapped BATCH-rounding pill. Null = round up (the default). */
   rounding: 'down' | 'up' | null;
-  /** The tapped FORECAST-rounding pill. Null = let the slow-day rule decide. */
+  /** The tapped FORECAST-rounding pill. Null = round up (the default). */
   forecastRound?: 'down' | 'up' | null;
   bibleOverride: BibleId | null;
 }

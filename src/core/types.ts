@@ -99,18 +99,16 @@ export interface DoughInputs {
   tomorrowForecastRaw: Maybe;
   /** Optional explicit bible choice; otherwise picked by date. */
   bibleOverride?: BibleId;
-  /** Tapped forecast-rounding pill. Null/absent = let the slow-day rule decide. */
+  /** Tapped forecast-rounding pill. Null/absent = round up (the default since v1.36.0). */
   forecastRound?: RoundDirection | null;
-  /** Tapped batch-rounding pill. Null/absent = let the remainder rule decide. */
+  /** Tapped batch-rounding pill. Null/absent = round up (the default since v1.36.0). */
   batchRound?: RoundDirection | null;
 }
 
-/** Which way each rounding resolved tonight, and whether the app chose it. */
+/** Which way each rounding resolved tonight, and whether it was tapped. */
 export interface RoundingResolution {
-  /** Both forecasts entered and both under the gate. */
-  slowDay: boolean;
   forecast: RoundDirection;
-  /** True when nothing was tapped and the slow-day rule decided. */
+  /** True when nothing was tapped, so the lookups took the default: up. */
   forecastAuto: boolean;
   /** Null until there is a tray total to judge. */
   batches: RoundDirection | null;
@@ -201,11 +199,11 @@ export interface DoughDayRecord {
   batchDown: BatchOption | null;
   batchUp: BatchOption | null;
   /**
-   * The direction in force: the tapped pill, or — since v1.13.0 — the one the
-   * remainder rule resolved. Null only while there is nothing to make.
+   * The direction in force: the tapped pill, or up — the default since v1.36.0.
+   * Null only while there is nothing to make.
    */
   chosenBatchOption: RoundDirection | null;
-  /** How both roundings resolved, and whether the owner or the rule decided. */
+  /** How both roundings resolved, and whether each was tapped or the default. */
   rounding: RoundingResolution;
   flags: {
     /** Tomorrow's forecast was explicitly typed as 0: the shop is closed tomorrow. */

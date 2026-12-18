@@ -272,7 +272,7 @@ export default function App() {
   }
 
   // A rounding tap is a finished decision — it goes at once, no debounce wait.
-  // Tapping the pill already in force hands the night back to the auto rule.
+  // Tapping the pill already in force hands the night back to the default (up).
   function editRounding(r: 'down' | 'up') {
     const next = rounding === r ? null : r;
     setRounding(next);
@@ -283,7 +283,7 @@ export default function App() {
   }
 
   function editForecastRound(r: 'down' | 'up') {
-    // Tapping the pill that is already in force hands the night back to auto.
+    // Tapping the pill that is already in force hands the night back to up.
     const next = forecastRound === r ? null : r;
     setForecastRound(next);
     engine.edit(date, 'day', (rec) => {

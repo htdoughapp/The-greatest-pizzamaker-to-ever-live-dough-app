@@ -58,9 +58,9 @@ export function runEonCalculation(
     if (closedTomorrow) {
       need = { indi: 0, small: 0, large: 0, sic: 0 };
     } else {
-      // The night's own rounding, which the 2 PM forecasts decided — never the
-      // figure typed here. Without a 2 PM record there is no slow-day gate to
-      // read, so it rounds up like any ordinary night.
+      // The night's own rounding — the 2 PM page's tap, or up — never decided
+      // by the figure typed here. Without a 2 PM record there is no tap to
+      // read, so it rounds up like every untapped night.
       const round: RoundDirection = dayRecord?.rounding.forecast ?? 'up';
       tomorrowRowMatched = lookupBibleRow(
         getBible(bibles, bibleUsed),

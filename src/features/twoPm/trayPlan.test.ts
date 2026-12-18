@@ -64,13 +64,14 @@ describe('the night the two cards disagreed', () => {
 describe('trayPlan', () => {
   it('a round-DOWN night trims, and says so with negatives', () => {
     // Large alone drives the total: counted at zero with nothing sold tonight,
-    // its make is tomorrow's need. 12 trays is 1 past a whole batch, so the
-    // remainder rule rounds down on its own.
+    // its make is tomorrow's need. 12 trays is 1 past a whole batch, and Round
+    // down is tapped.
     const record = night({
       counts: counts({ largeTrays: 0, largeSingles: 0 }),
       todayForecastRaw: 18,
       currentSalesRaw: 18,
       tomorrowForecastRaw: 5.7,
+      batchRound: 'down',
     });
     expect(record.totalTrays).toBe(12);
     expect(record.chosenBatchOption).toBe('down');

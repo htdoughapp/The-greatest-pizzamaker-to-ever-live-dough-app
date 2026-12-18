@@ -105,7 +105,7 @@ build less.**
 - **Batch** — one mixer run of dough = 11 trays.
 - **Bible** — the lookup table mapping a sales figure to dough needed per size. Regular bible Sept 1 – June 30; **peach bible July 1 – Aug 31** (peach season), chosen by the record's date.
 - **Shorthand sales** — sales typed small mean thousands: an entry **under 100** is multiplied by 1,000 (2.2 → 2,200; 99 → 99,000); 100 and above is literal; 0 stays 0. (v1.13.0 — matched to the owner's other app, which has always used this cutoff.)
-- **2 PM session** — the afternoon count + calculation: what we have, what tonight will use, what tomorrow needs, what to make, and the batch count (the remainder rule settles round down / round up on its own; the pills override it).
+- **2 PM session** — the afternoon count + calculation: what we have, what tonight will use, what tomorrow needs, what to make, and the batch count (always rounded UP to whole batches unless Round down is tapped, v1.36.0).
 - **salesLeft** — today's forecast − current sales: the selling still to come tonight.
 - **EON session** — End Of Night: final count + final sales, and the outlook against tomorrow's need — all five sizes, Boli against its 36-ball target (0 when closed tomorrow).
 - **EON outlook** (`record.outlook`, ported from the owner's other app so the two match): per size, `diff` = have − need in balls and `trays` = the NEAREST tray, signed — `sign(diff) × round(|diff| ÷ perTray) || 0`, where the `|| 0` kills the `-0` a sub-tray shortage would otherwise produce. Sicilian is balls-only on screen and clamped at 0. PM sales is not on screen (the owner asked for it gone) and not computed in the app at all: the Dough Log derives it for the `PM Dough Use` tab.
@@ -351,7 +351,10 @@ build less.**
   re-run. Run it with `npx tsx` (vite-node no longer ships with Vitest). A history entry may
   carry `forecastRounding` (v1.32.1) — the night's TAPPED forecast direction, passed to the engine
   as `forecastRound`; without it an imported night could land on a different bible row than it
-  used. In the old system's workbook an EON Sales of 0 means "not recorded" (blank), and its
+  used. **Since v1.36.0 the importer replays under the rules history was made under**, not the
+  app's: its own `cfg` keeps the $400 cap, and an untapped night gets the old slow-day direction
+  (`oldForecastRound`), passed as a tap so the app — which now defaults to up — reloads it on the
+  row it really used. In the old system's workbook an EON Sales of 0 means "not recorded" (blank), and its
   "Final Dough Amount at 2pm" is count + exact balls needed, NOT whole trays — an estimate, so
   the owner chose the engine's whole-tray after-gang figure for imported nights (Nov 2026).
 
@@ -373,9 +376,10 @@ build less.**
   `lookupBibleRow` — the engine returns null there whenever `salesLeft` is null or ≤ 0, while the
   raw lookup happily clamps 0 to the book's first row and would print a confident figure for a night
   nobody has counted. The wording is flat on purpose: the lookup only SOMETIMES rounds — an exact
-  row does not move, both ends clamp, and a round-down over `maxRoundDownGap` takes the row ABOVE
-  (≈36% of regular-bible figures, ≈11% of peach). "ROUNDED DOWN TO" would be a lie on all three;
-  "BIBLE ROW" is true on every night, and the row sitting above sales-left is what shows the cap bit.
+  row does not move, both ends clamp, and a tapped round-down over `maxRoundDownGap` ($300) stays
+  on the row ABOVE (about half of the between-row regular-bible figures, ≈40% of peach — the
+  regular rows sit $400–$900 apart). "ROUNDED DOWN TO" would be a lie on all three; "BIBLE ROW" is
+  true on every night, and the row sitting above sales-left is what shows the cap bit.
 - **The two rounding pills are one either/or box** (`.rounding-row .pills`). Left loose in the row
   they wrap independently, because `.rounding-row .label` carries `margin-right: auto` and eats the
   free space: the Day's Work row really did drop "Round down" onto a line of its own, where it read
@@ -521,20 +525,20 @@ build less.**
 - **Under 11 trays the batch count still runs the mixer once.** `batchDown` floors at 1 batch, so
   a round DOWN can ADD trays; the Day's Work chip says "one-batch minimum" there (v1.31.0), never
   "rounded up" under a lit Round down pill.
-- **Bible lookup** (v1.13.0, ported from the owner's other app): exact row wins; outside the range
-  clamp to the nearest end; between rows the default is **UP**. It rounds **DOWN** only on a SLOW
-  DAY — both forecasts entered and both strictly under `slowDayUnder` ($13,000) — and even then
-  never by more than `maxRoundDownGap` ($400); a wider gap falls back to up, including when the
-  direction was tapped by hand. `isSlowDay`/`resolveForecastRound` in `core/bible.ts` are the two
-  helpers; the direction is resolved ONCE per record, before both lookups, because it shifts the
-  use and the need and with them every tray the batch rule is judged on.
+- **Bible lookup** (v1.36.0): exact row wins; outside the range clamp to the nearest end; between
+  rows it rounds **UP** — every night, unless Round down is tapped (`forecastRound ?? 'up'` in
+  `core/dough.ts`). A tapped round-down takes the row below, never by more than `maxRoundDownGap`
+  ($300); a wider gap stays on the row above. The direction is resolved ONCE per record, before
+  both lookups, because it shifts the use and the need and with them every tray after. There is
+  no slow day any more: until 1.36.0 both forecasts under $13,000 rounded down on their own (the
+  owner's other app still does) — see owner default #7 for why it went.
 - **Sicilian minimum** (v1.13.0): `make` floors at `sicMinimum.make` (1) unless `sicMinimum.waiverAt`
   (8) or more are already on hand — and only when Sicilian was actually counted, so a blank size
   still makes nothing. Moot on a closed tomorrow.
-- **The batch direction resolves itself** (v1.13.0): `over = totalTrays % 11`; down when `over` is
-  1–2 on any night, widening to 1–5 on a slow day; up otherwise. The pills override it, and tapping
-  the pill already in force hands the night back to the rule. Both `batchDown` and `batchUp` are
-  still built so either pill can be tapped.
+- **The batch rounds UP** (v1.36.0): to the next whole batch whatever the remainder, unless Round
+  down is tapped (`batchRound ?? 'up'`); tapping the pill already in force hands the night back to
+  up. Both `batchDown` and `batchUp` are still built so either pill can be tapped. (The remainder
+  rule — down at 1–2 over, 1–5 on a slow day — is gone; see owner default #7.)
 - **Tray adjustment leans LARGE**: `LG = ceil(0.6 × n)`, Small takes the rest, so Large is strictly
   ahead at every delta (2 → 0 SM / 2 LG; 4 → 1/3; 7 → 2/5). A round-down mirrors it.
 - Tomorrow forecast typed 0 = **closed tomorrow**: zero need/make everywhere including Boli, no
@@ -549,11 +553,21 @@ build less.**
 
 **Owner-chosen defaults (don't change without asking):**
 1. The EON check INCLUDES Boli against its 36-ball target (0 on a closed tomorrow).
-7. **The app resolves the batch direction; the pills override it** (Aug 2026). This REPLACED
-   "the owner taps one, the engine never picks" — the owner re-chose the other app's behaviour,
-   twice, in writing. A consequence they accepted: `Final Make Amount` and `Estimated Dough After
-   Gang` (and, derived from the latter by the script, the PM use) now fill without a tap, because
-   a direction always exists. That supersedes the old default #3 below.
+7. **Everything rounds UP; rounding down is a tap** (Dec 2026, v1.36.0). The bible lookups and the
+   batch count both round up unless Round down is tapped; the tapped bible round-down is capped at
+   $300. This REPLACED the slow-day rule and the batch remainder rule (Aug 2026, from the owner's
+   other app), which in turn had replaced "the owner taps one, the engine never picks". Why: the
+   shop was dipping into same-day dough (an EON close below what 2 PM made) on most nights, and a
+   scratchpad replay of 25 real nights through the engine put most of it on those two round-downs
+   — every winter day counted as slow. Always-up cut the replay's negative nights by about 40%
+   with the same total batches: tomorrow's make subtracts whatever is left, so rounding only moves
+   dough a day earlier. A 70/30 tray split was tried with it and scored worse; the split stays
+   60/40. Accepted consequences: a past night opened in the app recalculates under these rules on
+   screen (the Dough Log keeps what was made), and one that is EDITED re-sends its make and
+   after-gang figures under them; the app no longer matches the other app on slow days. A
+   direction still always exists, so `Final Make Amount` and `Estimated Dough After Gang` (and,
+   derived from the latter by the script, the PM use) fill without a tap. That supersedes the old
+   default #3 below.
 2. Night temps slot stays "after 17:00".
 5. **Temps are typed, never copied forward** (Aug 2026). LOAD LAST TEMPS was removed: it wrote the
    previous readings straight into the current slot with the current clock time, i.e. it filed
@@ -574,7 +588,7 @@ build less.**
    layout untouched over recording it. Written down in README so it can't surprise anyone.
 3. ~~Sheet columns depending on the tapped batch choice stay blank until a choice is tapped.~~
    SUPERSEDED by #7 — a direction always resolves now, so those columns always fill. What DOES
-   stay blank is the two **Rounding** columns: they carry the owner's TAP (blank = auto), never the
+   stay blank is the two **Rounding** columns: they carry the owner's TAP (blank = up), never the
    resolved direction, or a reloaded night would freeze tonight's answer and stop re-resolving.
 4. Sicilian never goes negative anywhere: no same-day set-out at 2 PM (`left` floors at 0) and its
    outlook diff clamps at 0 too. Separate from the v1.13.0 minimum, which floors the MAKE at 1. This REPLACED an earlier default that had EON Sicilian shortfalls

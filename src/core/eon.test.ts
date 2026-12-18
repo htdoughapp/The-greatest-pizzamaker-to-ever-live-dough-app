@@ -101,8 +101,8 @@ describe('runEonCalculation without a day record', () => {
   });
 
   it('a manual forecast brings the check back (auto bible by date)', () => {
-    // July date → peach. 9.7 → 9,700. With no 2 PM record there is no slow-day
-    // gate to read, so it rounds UP → the 10,000 peach row: 30/188/137/4.
+    // July date → peach. 9.7 → 9,700. With no 2 PM record there is no tap to
+    // read, so it rounds UP → the 10,000 peach row: 30/188/137/4.
     const record = runEon({
       date: '2026-07-15',
       counts: counts({
